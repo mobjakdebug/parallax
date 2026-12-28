@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Parallax — offset knight</title>
+  <rect width="128" height="128" rx="27" fill="#121b1b"/>
+  <path fill="#68b5a2" d="M76 16c29 7 46 33 37 64l-6 18H94l7-22c7-25-3-47-25-60ZM96 105h13l4 10H92z"/>
+  <path fill="#c4f477" fill-rule="evenodd" d="M49 26 54 9l16 15c21 8 31 28 24 51l-8 23H24c4-12 13-20 25-28 10-7 16-14 18-25-7 10-15 15-28 16L26 75 12 65v-9l22-25zM36 43l15-7-5 10H35zM22 58l-4 5 5 2 5-8zM22 105h66l-4 10H18z"/>
+  <path fill="#ecffd1" d="M24 98c4-12 13-20 25-28 10-7 16-14 18-25 3 14-4 25-14 35L35 98z"/>
+</svg>

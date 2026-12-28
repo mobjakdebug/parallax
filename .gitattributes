@@ -1,0 +1,7 @@
+# Preserve the published benchmark records and generated model inputs byte for byte.
+src/*.inc -text linguist-generated=true
+benchmarks/*.pgn -text
+benchmarks/*.tsv -text
+web/OFL.txt -text
+*.png binary
+*.woff2 binary

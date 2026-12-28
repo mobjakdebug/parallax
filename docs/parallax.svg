@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 284" role="img" aria-labelledby="name desc">
+  <title id="name">Parallax</title>
+  <desc id="desc">A lime chess knight with an offset jade silhouette beside a custom Parallax wordmark.</desc>
+  <defs>
+    <linearGradient id="felt" x2="1" y2=".4">
+      <stop stop-color="#1c3630"/>
+      <stop offset=".42" stop-color="#101a1b"/>
+      <stop offset=".78" stop-color="#101a1b"/>
+      <stop offset="1" stop-color="#19312e"/>
+    </linearGradient>
+    <pattern id="squares" patternUnits="userSpaceOnUse" width="116" height="116" patternTransform="skewX(-19)">
+      <path fill="#85cdb1" opacity=".07" d="M0 0h58v58H0zm58 58h58v58H58z"/>
+    </pattern>
+    <linearGradient id="soft">
+      <stop stop-color="white"/><stop offset=".36"/><stop offset=".65"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="fade"><path fill="url(#soft)" d="M0 0h1200v284H0z"/></mask>
+    <clipPath id="bounds"><rect width="1200" height="284" rx="26"/></clipPath>
+    <path id="a" fill-rule="evenodd" d="M0 90 35 0h26l35 90H72l-6-17H29l-6 17zm35-35h25L48 21z"/>
+    <path id="l" d="M0 0h22v71h45v19H0z"/>
+  </defs>
+  <g clip-path="url(#bounds)">
+    <path fill="url(#felt)" d="M0 0h1200v284H0z"/>
+    <path fill="url(#squares)" mask="url(#fade)" d="M0 0h1200v284H0z"/>
+    <g fill="none" stroke="#99e6bc" stroke-width="1.5" opacity=".25">
+      <path d="M-20 203h80l40-116h59M1062 203h58l40-116h80"/>
+      <circle cx="60" cy="203" r="5" fill="#99e6bc"/><circle cx="1120" cy="203" r="5" fill="#99e6bc"/>
+    </g>
+    <g transform="translate(127 48) scale(1.5)">
+      <path fill="#68b5a2" d="M76 16c29 7 46 33 37 64l-6 18H94l7-22c7-25-3-47-25-60ZM96 105h13l4 10H92z"/>
+      <path fill="#c4f477" fill-rule="evenodd" d="M49 26 54 9l16 15c21 8 31 28 24 51l-8 23H24c4-12 13-20 25-28 10-7 16-14 18-25-7 10-15 15-28 16L26 75 12 65v-9l22-25zM36 43l15-7-5 10H35zM22 58l-4 5 5 2 5-8zM22 105h66l-4 10H18z"/>
+      <path fill="#ecffd1" d="M24 98c4-12 13-20 25-28 10-7 16-14 18-25 3 14-4 25-14 35L35 98z"/>
+    </g>
+    <g fill="#f1f6ea" transform="translate(350 97) skewX(-9)">
+      <path fill-rule="evenodd" d="M0 90V0h43q33 0 33 30T43 61H22v29zm22-48h20q12 0 12-12T42 19H22Z"/>
+      <use href="#a" x="69"/>
+      <path fill-rule="evenodd" d="M173 90V0h43q33 0 33 29 0 20-18 27l23 34h-26l-20-31h-13v31zm22-49h20q12 0 12-11t-12-11h-20z"/>
+      <use href="#a" x="261"/>
+      <use href="#l" x="365"/>
+      <use href="#l" x="443"/>
+      <use href="#a" x="517"/>
+      <path d="M619 0h26l18 28 18-28h25l-31 44 32 46h-26l-19-29-19 29h-25l32-46z"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,155 @@
+[Event "Native rook endings: bishop"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "1"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "5b1K/8/8/5k2/1R6/8/6r1/8 w - - 0 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1. Rb1 Kg6 2. Rc1 Bd6 3. Rf1 Bc5 4. Rf3 Rg1 5. Kg8 Rg4 6. Rh3 Be7 7. Rh2 Ra4 8. Rg2+ Bg5 9. Rf2 Bf4 10. Rg2+ Kf6 11. Rc2 Ra8+ 12. Kh7 Ra7+ 13. Kg8 Rg7+ 14. Kh8 Rg4 15. Rb2 Be3 16. Rb3 Re4 17. Rc3 Bf4 18. Ra3 Re8+ 19. Kh7 Be5 20. Ra2 Re7+ 21. Kg8 Rg7+ 22. Kh8 Rg1 23. Rf2+ Kg6+ 24. Kg8 Bd6 25. Rd2 Kf6+ 26. Kh7 Rh1+ 27. Kg8 Be5 28. Ra2 Rg1+ 29. Kh7 Bd4 30. Ra6+ Kf5 31. Rg6 Ra1 32. Rh6 Ra8 33. Rh5+ Kf6 34. Rb5 Ra7+ 35. Kh6 Be5 36. Kh5 Kf5 37. Rb6 Ra1 38. Rb4 Rg1 39. Ra4 Rg7 40. Ra6 Bc7 41. Rc6 Bf4 42. Rc5+ Be5 43. Rc6 Rg5+ 44. Kh6 Rg1 45. Kh7 Rg7+ 46. Kh6 Rd7 47. Kh5 Bd6 48. Kh6 Bf4+ 49. Kh5 Rh7+ 50. Rh6 Rxh6# 0-1
+
+[Event "Native rook endings: bishop"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "2"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "6Kb/8/7R/5k2/3r4/8/8/8 b - - 1 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1... Bf6 2. Rh1 Rd8+ 3. Kf7 Rd7+ 4. Ke8 Re7+ 5. Kf8 Rc7 6. Rb1 Bd4 7. Rd1 Be5 8. Rb1 Rd7 9. Rb5 Ke6 10. Rb6+ Bd6+ 11. Kg8 Kf6 12. Rb2 Rg7+ 13. Kh8 Ra7 14. Rb6 Rd7 15. Rb2 Bc5 16. Rc2 Rd5 17. Rc3 Bd6 18. Rc1 Rh5+ 19. Kg8 Be5 20. Rb1 Rg5+ 21. Kh7 Rg7+ 22. Kh8 Ra7 23. Rb6+ Kf7+ 24. Kh7 Bf4 25. Rb4 Kf6+ 26. Kg8 Ra8+ 27. Kh7 Be5 28. Rb1 Ra7+ 29. Kg8 Bd4 30. Rf1+ Ke6 31. Rf7 Ra1 32. Rf8 Rh1 33. Re8+ Kf6 34. Re2 Rg1+ 35. Kf8 Be5 36. Ke8 Ke6 37. Rf2 Ra1 38. Rd2 Ra7 39. Rd1 Rg7 40. Rf1 Bg3 41. Rf3 Bd6 42. Re3+ Be5 43. Rf3 Re7+ 44. Kf8 Ra7 45. Kg8 Rg7+ 46. Kf8 Rg4 47. Ke8 Bf4 48. Kf8 Bd6+ 49. Ke8 Rg8+ 50. Rf8 Rxf8# 0-1
+
+[Event "Native rook endings: knight"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "3"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "5n2/6R1/4K2k/7r/8/8/8/8 w - - 78 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1. Kf7 Rf5+ 2. Kg8 Ne6 3. Rf7 Rg5+ 4. Kh8 Kg6 5. Re7 Kf6 6. Rh7 Ra5 7. Rh6+ Kf7 8. Rh4 Kg6 9. Rg4+ Ng5 10. Rb4 Ra8+ 11. Rb8 Rxb8# 0-1
+
+[Event "Native rook endings: knight"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "4"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "1-0"]
+[FEN "8/8/8/6r1/7R/7K/8/6Nk w - - 65 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1. Ne2 Rg6 2. Rh5 Rg7 3. Rh6 Rg8 4. Rh7 Rg6 5. Ra7 Rh6+ 6. Kg3 Rg6+ 7. Kf3 Rf6+ 8. Nf4 Rf8 9. Kg3 Rg8+ 10. Kf2 Rh8 11. Rf7 Kh2 12. Ne2 Kh1 13. Ng1 Rh2+ 14. Kf1 Rh4 15. Nf3 Rh3 16. Rf4 Rg3 17. Rh4+ Rh3 18. Rxh3# 1-0
+
+[Event "Native rook endings: rook"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "5"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "5rrk/4K3/8/8/8/8/8/6R1 w - - 62 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1. Rh1+ Kg7 2. Rg1+ Kh6 3. Rh1+ Kg5 4. Rg1+ Kh4 5. Rh1+ Kg3 6. Kd6 Rg4 7. Kc5 Rg5+ 8. Kd6 Kg4 9. Ke6 Ra8 10. Kd7 Ra6 11. Kc8 Kf5 12. Kb7 Rf6 13. Kc8 Rg7 14. Rh5+ Kg6 15. Rh8 Re7 16. Kd8 Ra7 17. Rg8+ Kf5 18. Kc8 Ra8+ 19. Kb7 Rxg8 20. Ka7 Rg7+ 21. Ka8 Rf8# 0-1
+
+[Event "Native rook endings: rook"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "6"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "5rrk/8/7R/8/3K4/8/8/8 b - - 69 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1... Kg7 2. Rh1 Rf4+ 3. Ke3 Ra4 4. Rb1 Kf6 5. Kf3 Rgg4 6. Ke2 Kg5 7. Rb6 Kf4 8. Rf6+ Kg3 9. Kd2 Kg2 10. Kc2 Ra3 11. Kb2 Rf3 12. Ra6 Kg1 13. Ra1+ Kh2 14. Rc1 Rg2+ 15. Ka1 Rg1 16. Kb1 Rxc1+ 17. Kxc1 Rf2 18. Kb1 Kg2 19. Ka1 Kf3 20. Kb1 Ke3 21. Ka1 Kd3 22. Kb1 Kc3 23. Ka1 Kb3 24. Kb1 Rf1# 0-1
+
+[Event "Native rook endings: queen"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "7"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "3r2qk/4K3/8/8/8/8/6R1/8 w - - 84 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1. Rh2+ Kg7 2. Rg2+ Kh6 3. Rh2+ Kg5 4. Rg2+ Kf4 5. Rf2+ Ke3 6. Rf1 Rd1 7. Rf5 Qh7+ 8. Ke6 Qxf5+ 9. Kxf5 Rd5+ 10. Ke6 Ke4 11. Kf6 Re5 12. Kg6 Rf5 13. Kh6 Kf4 14. Kg6 Kg4 15. Kh6 Rg5 16. Kh7 Kh5 17. Kh8 Kg6 18. Kg8 Rf5 19. Kh8 Rf8# 0-1
+
+[Event "Native rook endings: queen"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "8"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "1-0"]
+[FEN "8/8/8/7r/8/8/4k3/5RQK w - - 89 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1. Kg2 Rg5+ 2. Kh3 Rh5+ 3. Kg4 Rh6 4. Re1+ Kd2 5. Qe3+ Kc2 6. Qxh6 Kb3 7. Rc1 Kb2 8. Rc5 Ka1 9. Rc2 Kb1 10. Qc1# 1-0
+
+[Event "Native rook endings: pawn"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "9"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "6rk/8/5p2/8/8/K7/2R5/8 w - - 70 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1. Kb2 Kg7 2. Kc1 Rd8 3. Rg2+ Kf7 4. Kc2 Rd6 5. Rg1 Ke6 6. Rf1 Ke5 7. Re1+ Kf4 8. Rf1+ Ke4 9. Re1+ Kf3 10. Rf1+ Ke2 11. Rf4 Ke3 12. Rf1 Rd2+ 13. Kb1 Rf2 14. Re1+ Kd2 15. Ka1 Kxe1 16. Kb1 Kd1 17. Ka1 Kc2 18. Ka2 Rf3 19. Ka1 Ra3# 0-1
+
+[Event "Native rook endings: pawn"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "10"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "1-0"]
+[FEN "8/8/8/8/8/k4P2/2r5/6RK w - - 83 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1. Rg2 Rc3 2. Rf2 Kb3 3. Kg2 Kc4 4. Rd2 Rc1 5. Kh3 Kc3 6. Rd6 Rh1+ 7. Kg2 Rh4 8. Kg3 Kb2 9. Kxh4 Kc2 10. f4 Kb3 11. f5 Kb4 12. f6 Kc5 13. Rd1 Kb4 14. f7 Kb3 15. f8=Q Kc3 16. Rd7 Kb2 17. Rc7 Ka1 18. Rb7 Ka2 19. Qa8# 1-0
+
+[Event "Native rook endings: promote-r"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "11"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "8/2R5/8/8/8/3k4/K1p5/1r6 b - - 99 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1... c1=R 2. Rd7+ Kc4 3. Rd6 Kb5 4. Rd8 Ka6 5. Ra8+ Kb7 6. Rd8 Ka7 7. Rd3 Rb6 8. Rd2 Rc5 9. Rd7+ Ka6 10. Rd3 Ra5+ 11. Ra3 Rxa3+ 12. Kxa3 Ka5 13. Ka2 Ka4 14. Ka1 Kb3 15. Kb1 Rc6 16. Ka1 Rc1# 0-1
+
+[Event "Native rook endings: promote-n"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "12"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "0-1"]
+[FEN "8/8/8/8/8/8/1K1p3R/4k2r b - - 99 1"]
+[SetUp "1"]
+[Termination "checkmate"]
+
+1... d1=N+ 2. Ka1 Rxh2 3. Kb1 Kd2 4. Ka1 Kc2 5. Ka2 Rh3 6. Ka1 Ra3# 0-1

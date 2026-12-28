@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141718">
+  <title>Parallax · Chess</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="topbar">
+      <h1><img src="/logo.svg" alt="">Parallax</h1>
+      <nav aria-label="Mode">
+        <button id="play" aria-pressed="true"><i data-icon="play"></i>Play</button>
+        <button id="analyze" aria-pressed="false"><i data-icon="chart"></i>Analyze</button>
+      </nav>
+      <div class="actions">
+        <button id="position" class="subtle" title="Open a FEN or PGN, or copy the game" aria-label="Position and export"><i data-icon="board"></i><span>Position</span></button>
+        <button id="new" class="primary"><i data-icon="plus"></i>New game</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section id="game" aria-label="Chess game">
+      <div class="player" id="top"></div>
+      <div id="surface">
+        <div id="board" role="group" aria-label="Chessboard. Use arrow keys to move, space to select."></div>
+        <svg id="arrows" viewBox="0 0 800 800" aria-hidden="true"></svg>
+      </div>
+      <div class="player" id="bottom"></div>
+      <div id="game-tools">
+        <button id="undo" class="icon" aria-label="Take back" title="Take back"><i data-icon="undo"></i></button>
+        <button id="flip" class="icon" aria-label="Flip board" title="Flip board (F)"><i data-icon="flip"></i></button>
+      </div>
+    </section>
+    <aside aria-label="Engine controls">
+      <section class="panel" id="settings">
+        <div class="row">
+          <h2><i data-icon="sliders"></i>Playing strength</h2>
+          <label class="toggle"><input id="max" type="checkbox" role="switch"><span></span>Full power</label>
+        </div>
+        <div class="row rating">
+          <div><output id="elo" for="level">1500</output><small id="unit"> Elo</small></div>
+          <span id="level-name"></span>
+        </div>
+        <input id="level" type="range" min="400" max="2800" step="25" value="1500" aria-label="Target rating">
+        <div class="row ticks"><span>400</span><span>1600</span><span>2800</span></div>
+      </section>
+      <section class="panel" id="analysis-settings" hidden>
+        <div class="row">
+          <h2><i data-icon="chart"></i>Evaluation</h2>
+          <select id="time" aria-label="Analysis time"><option value="250">250 ms</option><option value="1000" selected>1 second</option><option value="3000">3 seconds</option><option value="5000">5 seconds</option></select>
+        </div>
+        <div class="row rating"><output id="eval">—</output><span id="advantage"></span></div>
+        <div class="balance"><span></span></div>
+        <div class="row ticks"><span>White</span><span>Black</span></div>
+      </section>
+      <section class="panel" id="insight">
+        <div class="row">
+          <h2><i data-icon="branch"></i><span id="kind">Move forecast</span>
+            <button class="info" aria-label="How moves are scored" id="explain"><i data-icon="info"></i></button>
+          </h2>
+          <span id="turn"></span>
+        </div>
+        <div id="candidates" aria-live="polite"></div>
+        <div id="attention" class="row" hidden>
+          <select id="sampling" aria-label="How replies are considered">
+            <option value="independent">Independent looks</option>
+            <option value="distinct">Distinct replies</option>
+          </select>
+          <div role="group" aria-label="Number of looks at the reply distribution">
+            <button data-looks="1" aria-pressed="false">1</button>
+            <button data-looks="3" aria-pressed="true">3</button>
+            <button data-looks="12" aria-pressed="false">12</button>
+          </div>
+        </div>
+        <div id="variation" class="row" hidden>
+          <button id="preview" class="subtle"><i data-icon="play"></i>Explore line</button>
+          <div id="variation-steps" class="row" hidden>
+            <button id="return" class="subtle" title="Return to the game (Esc)"><i data-icon="undo"></i>Return</button>
+            <span id="at-ply" role="status"></span>
+            <div class="steps">
+              <button class="icon" id="pv-back" aria-label="Previous move in line"><i data-icon="back"></i></button>
+              <button class="icon" id="pv-next" aria-label="Next move in line"><i data-icon="next"></i></button>
+            </div>
+          </div>
+        </div>
+        <div id="detail"></div>
+      </section>
+      <section class="panel" id="history">
+        <div class="row">
+          <h2><i data-icon="list"></i>Moves</h2>
+          <div class="steps">
+            <button class="icon" id="first" aria-label="Start position" title="Start"><i data-icon="first"></i></button>
+            <button class="icon" id="back" aria-label="Previous move" title="Previous (←)"><i data-icon="back"></i></button>
+            <button class="icon" id="next" aria-label="Next move" title="Next (→)"><i data-icon="next"></i></button>
+            <button class="icon" id="last" aria-label="Latest position" title="Latest"><i data-icon="last"></i></button>
+          </div>
+        </div>
+        <div id="moves"></div>
+      </section>
+      <div class="status"><span role="status" id="status">Starting engine…</span><span id="stats"></span></div>
+    </aside>
+  </main>
+  <dialog id="new-dialog">
+    <form id="start-game">
+      <div class="row"><h3>New game</h3><button class="icon close" type="button" aria-label="Close"><i data-icon="x"></i></button></div>
+      <fieldset><legend>Play as</legend><div id="colors">
+        <label><input type="radio" name="side" value="w" checked><span>White</span></label>
+        <label><input type="radio" name="side" value="random"><span>Random</span></label>
+        <label><input type="radio" name="side" value="b"><span>Black</span></label>
+      </div></fieldset>
+      <div class="row"><label for="new-level">Target rating · <b id="new-elo"></b></label>
+        <label class="toggle"><input id="new-max" type="checkbox" role="switch"><span></span>Full power</label></div>
+      <input id="new-level" type="range" min="400" max="2800" step="25" value="1500">
+      <div class="row ticks"><span>400</span><span>1600</span><span>2800</span></div>
+      <p>Ratings approximate Lichess play. Full power uses unrestricted search with a one-second move budget.</p>
+      <button class="primary wide" type="submit">Start game<i data-icon="play"></i></button>
+    </form>
+  </dialog>
+  <dialog id="position-dialog">
+    <form id="load-position">
+      <div class="row"><h3>Position</h3><button class="icon close" type="button" aria-label="Close"><i data-icon="x"></i></button></div>
+      <div class="import-kind" role="group" aria-label="Import type">
+        <button type="button" id="fen-tab" aria-pressed="true">FEN position</button>
+        <button type="button" id="pgn-tab" aria-pressed="false">PGN game</button>
+      </div>
+      <label for="fen" hidden>FEN</label>
+      <textarea id="fen" rows="3" placeholder="Paste a FEN position" required maxlength="128" spellcheck="false"></textarea>
+      <label for="pgn" hidden>PGN</label>
+      <textarea id="pgn" hidden disabled rows="7" placeholder="Paste one game, e.g. 1. e4 c5 2. Nf3 d6" required maxlength="65536" spellcheck="false"></textarea>
+      <p id="import-note" hidden>Only the main line is imported. Comments and variations are skipped.</p>
+      <div class="row"><button class="subtle" type="button" id="copy-fen"><i data-icon="copy"></i>Copy FEN</button><button class="subtle" type="button" id="copy-pgn"><i data-icon="copy"></i>Copy PGN</button></div>
+      <p id="fen-error" role="alert"></p>
+      <button class="primary wide" type="submit">Load in analysis<i data-icon="chart"></i></button>
+    </form>
+  </dialog>
+  <dialog id="promotion-dialog">
+    <div class="row"><h3>Promote to</h3><button class="icon close" aria-label="Cancel"><i data-icon="x"></i></button></div>
+    <div id="promotions"></div>
+  </dialog>
+  <dialog id="math-dialog">
+    <div class="row"><h3>Inside Parallax</h3><button class="icon close" aria-label="Close"><i data-icon="x"></i></button></div>
+    <p>Move forecast estimates how often a player at the selected rating would choose each move for the side to move. Select a move to see its strongest shallow reply.</p>
+    <h4>How visible is the danger?</h4>
+    <p>Parallax estimates the probability <em>q</em> that one look finds a reply within 55 centipawns of the strongest reply. After <em>k</em> independent looks, the model gives this chance of missing all those replies:</p>
+    <div class="formula">P(miss) = (1 − q)<sup>k</sup></div>
+    <p id="example"></p>
+    <p>Switch to <b>Distinct replies</b> to rule out repeated looks. Each possible set of replies gets a weight equal to the product of their individual probabilities. Visibility is the share of weight on sets containing a near-best reply.</p>
+    <p>Hidden risk measures the gap between perfect defense and the expected best reply among the choices considered. Each reply’s gap is capped at six pawns. Changing this display leaves playing strength unchanged.</p>
+    <h4>Full power &amp; analysis</h4>
+    <p>Search scores are shown in pawns from White’s perspective. M indicates a forced mate. Select a variation in analysis, then <b>Explore line</b> to step through it with the arrows. Escape returns to your game.</p>
+    <p class="credit">Evals and statistics by MyChessLab (<a href="https://mychesslab.uk/">mychesslab.uk</a>). <a href="https://huggingface.co/datasets/mychesslab/open-chess-evals/tree/f5e7175b4b9d910f0d08240ae095a98617e0e9d4">Opening data</a> adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Training games and evaluations: <a href="https://database.lichess.org/">Lichess</a> (CC0). DM Sans: <a href="/OFL.txt">SIL OFL</a>.</p>
+  </dialog>
+</body>
+</html>
