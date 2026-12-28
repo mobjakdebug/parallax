@@ -1,8 +1,8 @@
 # Parallax benchmarks
 
-[Home](../README.md) · [Build and test guide](../docs/GUIDE.md) · [Experiment design and full results](../EXPERIMENTS.md)
+[Home](../README.md) · [Fixed nodes](#replay-the-960-game-match) · [Process CPU time](#replay-the-4-ms-cpu-match) · [Build and test guide](../docs/GUIDE.md) · [Research notes](../EXPERIMENTS.md)
 
-Run these commands from the repository root. The native benchmark needs only the engine. The puzzle and PGN tools also use the Python `chess` package.
+Run these commands from the repository root. The native benchmark needs only the engine. To replay either match, you can skip `make` and use just Python and the `chess` package.
 
 ```sh
 make -j2 native
@@ -82,7 +82,24 @@ The [complete match PGN](match-8000.pgn) includes opening lengths, moves, result
 
 The score is `(wins + ½ × draws) / games`. The paired standard error is **1.189 percentage points**. Pair totals of 0, ½, 1, 1½ and 2 points occurred 29, 101, 195, 104 and 51 times respectively. A normal approximation over opening pairs gives a 95% interval of **50.12–54.78%**; a two-sided sign-flip test conditional on the margins gives *p* = 0.0445. These results give limited evidence at this node cap. They do not establish a tournament Elo rating or an equal-time advantage.
 
-The repository includes the played games and scoring tools. The older control binaries, large research corpora and reserved evaluation sets remain outside the repository. [Experiment notes](../EXPERIMENTS.md) document their roles and the exclusions.
+## Replay the 4 ms CPU match
+
+The [second match PGN](match-cpu-4ms.pgn) records a separate test on 480 new openings, again played with colors reversed. Both players had a **4 ms process CPU target per move**, one thread, 16 MiB of hash and no opening book. The optional five-piece tables were off in both matches.
+
+```sh
+.venv/bin/python tools/score_match.py benchmarks/match-cpu-4ms.pgn --ply-limit 300 --require-metrics
+```
+
+| Engine | Wins | Draws | Losses | Score | Searches | CPU seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `meridian` | 417 | 303 | 240 | **59.219%** | 63,777 | 240.193 |
+| `base` | 240 | 303 | 417 | 40.781% | 63,698 | 251.989 |
+
+The paired standard error is **1.231 percentage points**, giving an approximate 95% interval of **56.81–61.63%**. Pair totals of 0, ½, 1, 1½ and 2 points occurred 22, 76, 166, 135 and 81 times. The score includes 37 draws at the 300-ply cap.
+
+The match workers measured time spent on the CPU. A search could finish early or cross the target between clock checks. The medians were 4.072 and 4.079 ms per move, respectively. This result describes very short searches on the test host. The two matches used different openings and limits, so the gap between their scores cannot be attributed to search speed alone. [Timing method and independent checks](../EXPERIMENTS.md#supplementary-process-cpu-match)
+
+For each PGN, the replay tool checks legal moves, color reversals, matching opening moves, results, terminations and per-game search counts. The PGNs include aggregate search metrics for each player. The individual search logs, frozen opponents and reserved datasets remain outside the repository.
 
 ### Run your own match
 
@@ -93,9 +110,11 @@ Replace `/path/to/opponent` with a UCI executable. Choose a fresh PGN path becau
 .venv/bin/python tools/score_match.py build/local.pgn --book tests/openings.txt --seed 42 --offsets 0 --ply-limit 300
 ```
 
-For an equal-time test replace `--nodes 8000` with `--ms 100` for 100 ms per move or `--clock 60 --inc 0.5` for a minute per player plus half a second per move. These openings are a separate sample from the published match.
+For a wall-clock test replace `--nodes 8000` with `--ms 100` for 100 ms per move or `--clock 60 --inc 0.5` for a minute per player plus half a second per move. The UCI runner uses elapsed time, so `--ms 4` would give a different test from the process CPU match. The included openings form a separate sample.
 
 ## Endgame checks
+
+The [promotion puzzle PGN](last-pawn.pgn) contains the default engine's 61-ply continuation through checkmate. Try the [puzzle on the local board](http://127.0.0.1:8765/?example=promotion) before opening the solution.
 
 ```sh
 make -j2 ARCH=-march=native FIVE=1 BUILD=build/five EXE=build/parallax-five all test

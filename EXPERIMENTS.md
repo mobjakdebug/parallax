@@ -1,6 +1,6 @@
 # Measuring Parallax
 
-The [benchmark guide](benchmarks/README.md) lists commands you can run from a fresh checkout, including a replay of the [960-game match](benchmarks/match-8000.pgn). This notebook describes the development environment. Names such as `meridian` and `base` identify frozen builds. Paths under `runs/` refer to local research data outside the repository. Neither a frozen opponent nor a downloaded table is required to build the engine.
+The [benchmark guide](benchmarks/README.md) lists commands you can run from a fresh checkout, including replays of the [fixed-node](benchmarks/match-8000.pgn) and [process CPU](benchmarks/match-cpu-4ms.pgn) matches. This notebook describes the development environment. Names such as `meridian` and `base` identify frozen builds. Paths under `runs/` refer to local research data outside the repository. Neither a frozen opponent nor a downloaded table is required to build the engine.
 
 ## Direct comparison with the original engine
 
@@ -111,6 +111,16 @@ For subsequent matches, `runs/next/openings.py` sampled balanced November 2025 p
 All 1,280 `vanguard`–`citadel` games passed replay and search accounting. The ledger found 640 new opening diagrams, bringing the total to 4,872. `vanguard` searched 1,011,336,413 nodes in 1,102.74 CPU seconds; `citadel` searched 1,011,077,063 in 1,088.82. Syzygy found 16 and 17 outcome regressions respectively in 9,155 five-piece decisions, and none in 9,418 four-piece or 1,451 three-piece decisions. The score does not establish an advantage for the quiet-move prior.
 
 `marshal` won its fixed-node comparison with `insulated` on 960 additional pairs. The approximate 95% interval was 50.28–53.67%, with a two-sided paired sign-flip probability of 0.0242. All 1,920 games passed independent replay. The two engines searched 1,495,577,485 and 1,495,332,051 nodes respectively in 1,671.53 and 1,588.39 CPU seconds. This amounts to **4.96% lower throughput** for `marshal`. The opening losses in the separate judge study, cost per node and number of candidates tested warrant an independent comparison under equal time before changing the production prior.
+
+### Supplementary process CPU match
+
+After the fixed-node test, `meridian` and `base` played [960 more games](benchmarks/match-cpu-4ms.pgn) with **4 ms of process CPU time per move**. The release scored **59.219%** (417 wins, 303 draws, 240 losses), 59.69% as White and 58.75% as Black. The approximate 95% interval over 480 opening pairs is **56.81–61.63%**. The two-sided sign-flip probability conditional on the observed pair margins is 6.23 × 10⁻¹³. This result applies to these engines at a very short time control on this machine. The fixed-node result above remains a separate comparison.
+
+The openings occupied offsets 2080–2559 of `openings/fresh.txt` with seed 629133. All 480 diagrams were distinct from the 6,312 used in previous matches. Each pair ran on the same logical CPU with colors exchanged. The 37 games capped at 300 plies counted as draws. Excluding both games in each affected pair leaves 444 pairs and a release score of 59.57%.
+
+The workers linked the same engine objects as the fixed-node match and each passed 32 UCI comparisons before play. Both used one thread, 16 MiB of hash, zero move overhead and no opening book. Only the match workers substituted `CLOCK_PROCESS_CPUTIME_ID` for the steady clock. They checked time every 128 search nodes and at iteration boundaries. A separate `std::clock` measurement around each search recorded actual usage. Searches reaching the target averaged 4.085 ms for `meridian` and 4.088 ms for `base`. Other moves finished early, including 3,859 zero-node table answers for `meridian`. There were no time forfeits.
+
+Independent replay verified all 960 games and 127,475 search records against the opening assignments and per-player totals. `meridian` searched 251,533,526 nodes in 240.193 CPU seconds and `base` searched 244,237,143 in 251.989. Syzygy found zero outcome regressions in the release's 3,218 four-piece and 641 three-piece moves. With five pieces, the release worsened the result on 29 of 3,383 moves and the original on 32 of 3,386. Both used the default builds. The [public replay command](benchmarks/README.md#replay-the-4-ms-cpu-match) checks the PGN and its aggregate metrics.
 
 ## Independent position sets
 
@@ -286,6 +296,10 @@ The combined `meridian` solver reproduced the selected moves, scores, proof cost
 The independent audit (`runs/next/repetition/meridian-verified.json`) verified **16,559 decisions** by both ordered minimax and a separate solver tracking the occurrence counts on each branch. The continuation checks covered **all 34,008 lines**. The audit reuses a completed certificate only when the input history, move restrictions, requested line count and claimed scores match. For a continuation it also checks the exact move sequence. This allowed the original budgets, exhausted cases and completed parts of interrupted checks to stay on record.
 
 The UCI executable handled **all 16,560 requests** with a one-node limit. The 16,559 exact decisions returned `nodes 0` and `tbhits 1`. We checked move order, scores and all 435,343 plies of the 34,008 lines. This includes the 537 lines and 24,798 plies already recorded for `gauntlet` and `unseen`. For the other six sets, one persistent process with `Ponder` enabled also had to return the correct reply when the line contained one. At the unresolved root the engine used ordinary search at one node. Asked for depth three, it searched 743 nodes and completed all four legal choices in the requested subset. The failed proof remains in the totals.
+
+#### Extended proof diagnostics
+
+With a larger diagnostic allowance the reserved queen-versus-rook request completed in **8,198 steps**, six beyond the production limit. The four additional clock and move-restriction variants needed 12,380, 17,996, 19,349 and 33,029 steps. Independent checks verified all five root results, eight lines and 401 continuation proofs. These diagnostics preserve the original five exhaustions and the two child failures reported above. The installed engine still uses 8,192 steps at the root and 4,096 per interior call.
 
 ### Five-piece rook endings
 

@@ -26,6 +26,20 @@ const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
 const historyKey = 'parallax.game.1';
 const initial = () => ({ fen: '', moves: [], san: [], captures: [], cursor: 0, side: 'w', view: 'w',
                          analysis: false, elo: 1500, max: false, seed: seed() });
+// Example URLs select a built-in position. The entire tab, including any
+// variations or imports, stays separate from the saved game at /.
+const example = new Map([
+  ['promotion', {name:'The last pawn', puzzle:true, fen:'K7/1P6/k7/8/8/1N6/8/8 w - - 99 1'}],
+  ['evans', {name:'Evans Gambit', pgn:'1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 7. O-O d6 8. cxd4 Bb6 *',
+    note:'White gave up a pawn to gain time. Compare the best lines with the move forecast in Play at 1500.'}],
+  ['repetition', {name:'Down a queen', pgn:'[SetUp "1"]\n[FEN "8/6Q1/8/8/7k/8/8/5K2 w - - 60 1"]\n\n1. Qh7+ Kg4 2. Qg7+ Kh4 3. Qh7+ Kg4 4. Qg7+ *',
+    note:'Black can repeat a position for the third time. What happens if we keep the board and the clock but remove the moves?',
+    compare:'diagram', action:'Remove move history'}],
+  ['diagram', {name:'Down a queen', fen:'8/6Q1/8/8/6k1/8/8/5K2 b - - 67 4',
+    note:'Without the earlier moves, Black has no repetition claim. Restore the history to see how the best defense changes.',
+    compare:'repetition', action:'Restore move history'}],
+]).get(new URLSearchParams(location.search).get('example'));
+let study = example, opening = example?.pgn, revealed = false;
 let game = initial();
 let state, turn, board = {}, selected = '', focus = 'e2', drag, hover, pendingPromotion;
 let loading = true, thinking = false, error = '', epoch = 0, request, timer;
@@ -33,11 +47,13 @@ let result, candidate, arrow = '', looks = 3, preview = null, chosenLine = '';
 const review = () => game.cursor !== game.moves.length;
 const theirTurn = () => !game.analysis && !review() && turn !== game.side && !state?.outcome;
 const humanModel = () => !game.max && !game.analysis;
+const guessing = () => study?.puzzle && !revealed && !game.cursor && game.analysis;
 const movable = () => state && !preview && !loading && !state.outcome && (game.analysis || (!review() && turn === game.side));
 const number = n => new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1}).format(n);
 const percent = p => p < .0005 ? '<0.1%' : `${(p*100).toFixed(1)}%`;
 
 function save() {
+  if (example) return;
   try { localStorage.setItem(historyKey, JSON.stringify(game)); } catch { /* private session */ }
 }
 
@@ -114,18 +130,24 @@ async function refresh(preloaded) {
   loading = true;
   selected = arrow = error = '';
   result = candidate = null;
-  const data = {fen: game.fen, moves: game.moves.slice(0,game.cursor)};
   try {
+    if (opening) {
+      const pos = await position({pgn:opening}, signal);
+      if (ticket !== epoch) return;
+      loadGame(pos);
+      opening = null;
+    }
+    const data = {fen: game.fen, moves: game.moves.slice(0,game.cursor)};
     const current = preloaded || await position(data, signal);
     if (ticket !== epoch) return;
     state = current;
     board = unpack(current.fen);
     turn = current.fen.split(' ')[1];
     loading = false;
-    thinking = !state.outcome;
+    thinking = !state.outcome && !guessing();
     save();
     render();
-    if (state.outcome) return;
+    if (!thinking) return;
     const engineMove = theirTurn();
     // A turn is played with a single best line; analysis is always MultiPV.
     const start = performance.now();
@@ -262,11 +284,50 @@ function renderPlayer(id, side) {
     <div class="captures">${captures.map(piece).join('')}${difference > 0 ? `<span>+${difference}</span>`:''}</div>`;
 }
 
+function renderStudy() {
+  $('study').hidden = !study;
+  if (!study) return;
+  $('study-name').textContent = study.name;
+  if (study.note) $('study-note').textContent = study.note;
+  $('compare').hidden = !study.compare;
+  if (study.compare) {
+    $('compare').textContent = study.action;
+    $('compare').href = `?example=${study.compare}`;
+  }
+  if (!study.puzzle) return;
+  const move = game.cursor ? game.moves[0] : '';
+  const prompt = $('study-prompt');
+  prompt.hidden = false;
+  $('study-choices').hidden = !guessing();
+  $('solution').hidden = revealed && !move && game.analysis;
+  let note;
+  if (!move) {
+    prompt.textContent = guessing() ? 'Which promotion wins?' : 'Four promotions, one win';
+    note = guessing() ? 'One move before a fifty-move draw. Move the b7 pawn or choose a piece below.' :
+      'Select a move in Analyze, then choose Explore line to see the continuation.';
+  } else if (move === 'b7b8b') {
+    prompt.textContent = 'b8=B wins!';
+    note = 'Black can escape to b5 or b6. The bishop and knight can then force mate with help from the king.';
+  } else if (move === 'b7b8n') {
+    prompt.textContent = 'b8=N+ draws';
+    note = 'Black escapes the check on b5 or b6. Two knights cannot force mate from here.';
+  } else if (move === 'b7b8q' || move === 'b7b8r') {
+    prompt.textContent = `${game.san[0]} stalemates`;
+    note = 'The b-file is closed. White’s king covers a7 and the knight covers a5. Black has no legal move, and the king is not in check.';
+  } else {
+    prompt.textContent = `${game.san[0]} draws`;
+    note = 'That makes 100 halfmoves without a capture or pawn move. Black can claim a draw.';
+  }
+  $('study-note').textContent = note;
+}
+
 function renderSettings() {
   $('play').setAttribute('aria-pressed', String(!game.analysis));
   $('analyze').setAttribute('aria-pressed', String(game.analysis));
   $('settings').hidden = game.analysis;
-  $('analysis-settings').hidden = !game.analysis;
+  $('analysis-settings').hidden = !game.analysis || guessing();
+  $('history').hidden = !!study && !game.moves.length;
+  renderStudy();
   $('max').checked = game.max;
   $('level').value = game.elo;
   $('level').disabled = game.max;
@@ -347,6 +408,8 @@ function renderDetail() {
 }
 
 function renderInsight() {
+  $('insight').hidden = !error && (guessing() || (study?.puzzle && game.cursor === 1 && state?.outcome));
+  if (!error && guessing()) return;
   const panel = $('candidates');
   $('kind').textContent = humanModel() ? 'Move forecast' : 'Best lines';
   $('turn').textContent = turn ? sideName(turn) : '';
@@ -370,7 +433,8 @@ function renderInsight() {
   }
   if (state?.outcome) {
     panel.innerHTML = `<div class="load"><b>${outcome()}</b>${state.outcome}<br><button class="primary" id="again">New game</button></div>`;
-    $('again').onclick = openGame;
+    if (example) $('again').textContent = 'Restart example';
+    $('again').onclick = startOver;
     return;
   }
   if (!result) { panel.innerHTML = '<div class="load">Calculating moves…</div>'; return; }
@@ -437,6 +501,12 @@ function explore(index) {
   $('variation-steps').hidden = false;
   $('pv-next').disabled = index === line.pv.length-1;
   $('at-ply').textContent = `${index+1}/${line.pv.length} · ${san[index]}`;
+  const ply = $('pv-ply');
+  ply.hidden = line.pv.length < 2;
+  ply.max = line.pv.length;
+  ply.value = index+1;
+  ply.setAttribute('aria-valuetext', $('at-ply').textContent);
+  ply.style.setProperty('--progress', `${100*index/Math.max(1,line.pv.length-1)}%`);
   renderBoard();
   renderPlayer('top',opposite(game.view));
   renderPlayer('bottom',game.view);
@@ -455,6 +525,11 @@ function goTo(n) {
   if (n < 0 || n > game.moves.length || n === game.cursor) return;
   game.cursor = n;
   refresh();
+}
+
+function startOver() {
+  if (example) location.reload();
+  else openGame();
 }
 
 function openGame() {
@@ -584,6 +659,7 @@ $('candidates').onclick = e => {
 $('preview').onclick = () => explore(0);
 $('pv-back').onclick = () => explore(preview.index-1);
 $('pv-next').onclick = () => explore(preview.index+1);
+$('pv-ply').oninput = e => explore(Number(e.target.value)-1);
 $('return').onclick = returnToGame;
 $('attention').onclick = e => {
   if (!e.target.dataset.looks) return;
@@ -629,13 +705,21 @@ $('analyze').onclick = () => { if (!game.analysis) { game.analysis = true; resta
 $('play').onclick = () => {
   if (!game.analysis || !state || loading) return;
   returnToGame();
-  if (state.outcome) { openGame(); return; }
+  if (state.outcome) { startOver(); return; }
   game.analysis = false;
   if (review()) for (const field of ['moves','san','captures']) game[field].length = game.cursor;
   game.side = game.view;
   restartSearch();
 };
 $('new').onclick = openGame;
+$('reset-study').onclick = startOver;
+$('solution').onclick = () => {
+  if (loading) return;
+  revealed = true;
+  game.analysis = true;
+  game.cursor = 0;
+  refresh();
+};
 $('new-level').oninput = $('new-max').onchange = updateGameSettings;
 $('start-game').onsubmit = e => {
   e.preventDefault();
@@ -645,6 +729,16 @@ $('start-game').onsubmit = e => {
   $('new-dialog').close();
   refresh();
 };
+function loadGame(pos) {
+  game = {...initial(),fen:pos.fen,view:game.view,analysis:true,elo:game.elo,max:game.max};
+  for (const [move,notation,taken] of pos.history || []) {
+    game.moves.push(move);
+    game.san.push(notation);
+    game.captures.push(taken);
+  }
+  game.cursor = game.moves.length;
+}
+
 function importKind(usePgn) {
   $('fen').hidden = $('fen').disabled = usePgn;
   $('pgn').hidden = $('pgn').disabled = $('import-note').hidden = !usePgn;
@@ -672,15 +766,8 @@ $('load-position').onsubmit = async e => {
     if (!usePgn && !fen) throw new Error('Enter a FEN.');
     const pos = await position(usePgn ? {pgn:text} : {fen});
     if (!$('position-dialog').open || usePgn === $('pgn').disabled) return;
-    game = {...initial(),fen:pos.fen,view:game.view,analysis:true,elo:game.elo,max:game.max};
-    if (usePgn) {
-      for (const [move,notation,taken] of pos.history) {
-        game.moves.push(move);
-        game.san.push(notation);
-        game.captures.push(taken);
-      }
-      game.cursor = game.moves.length;
-    }
+    study = null;
+    loadGame(pos);
     $('position-dialog').close();
     refresh(usePgn ? null : pos);
   } catch (err) { $('fen-error').textContent = err.message; }
@@ -697,11 +784,15 @@ $('explain').onclick = () => {
 };
 document.querySelectorAll('.close').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 window.addEventListener('keydown', e => {
-  if (e.defaultPrevented || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.defaultPrevented || document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (preview && e.key === 'Escape') { returnToGame(); return; }
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (preview) {
+    if (['Home','End','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+    if (e.key === 'Home') explore(0);
+    if (e.key === 'End') explore(preview.line.pv.length-1);
     if (e.key === 'ArrowLeft') explore(preview.index-1);
     if (e.key === 'ArrowRight') explore(preview.index+1);
-    if (e.key === 'Escape') returnToGame();
     if (e.key.toLowerCase() === 'f') $('flip').click();
     return;
   }
@@ -710,6 +801,21 @@ window.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') goTo(game.cursor+1);
   if (e.key.toLowerCase() === 'f') $('flip').click();
 });
-restore();
+if (example) {
+  $('new').hidden = true;
+  $('my-board').hidden = false;
+  game.analysis = true;
+  game.fen = example.fen || '';
+  document.title = `${example.name} · Parallax`;
+  if (example.puzzle) {
+    focus = 'b7';
+    for (const pc of 'qrbn') {
+      const button = document.createElement('button');
+      button.innerHTML = piece(pc.toUpperCase()) + names[pc];
+      button.onclick = () => { if (guessing()) play(`b7b8${pc}`); };
+      $('study-choices').append(button);
+    }
+  }
+} else restore();
 renderSettings();
 refresh();

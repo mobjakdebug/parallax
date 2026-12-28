@@ -41,16 +41,37 @@ On Linux, hash tables of at least 2 MiB request transparent huge pages in a sepa
 
 1. Select **New game**, choose White, Black or random, then choose a target rating or **Full power**. The latter uses a one-second move budget. Drag a piece or select its source and destination. A promotion opens a four-piece chooser.
 2. In rating mode, **Move forecast** shows how often the model expects each move. Select one to inspect the reply. **Independent looks** allows the same reply to be considered more than once. **Distinct replies** samples without replacement. The number of looks changes the explanation only.
-3. Open **Analyze** to search for 250 ms, 1 s, 3 s or 5 s. Select a candidate and **Explore line**. Step through the moves and press **Esc** to return to your position. The board reports evaluations from White's perspective.
+3. Open **Analyze** to search for 250 ms, 1 s, 3 s or 5 s. Select a candidate and **Explore line**. Use the arrows for individual moves or drag the slider to jump through a longer line. The preview holds the selected line steady even if the search finds a new favorite. Press **Esc** to return to your position. The board reports evaluations from White's perspective.
 4. Use **Position** to import a FEN or a single PGN game, or to copy your current FEN or PGN. The importer follows the main line and skips comments and variations. Paste a PGN when repetition history matters. The browser stores the game locally when storage is available.
 
 | Key | Action |
 | --- | --- |
 | `F` | Flip the board |
 | `←` / `→` | Step through game history or a preview |
+| `Home` / `End` in a preview | Jump to the first or last move in the line |
 | Arrow keys with a square focused | Move the board cursor |
 | `Space` | Select a square or play the move |
 | `Esc` | Leave the preview or dismiss the open dialog |
+
+### Try an example
+
+Choose **Position → Try an example**, or follow a link below with the [local server](#build-and-play) running on its default port. Examples use a temporary board. **Reset** reloads the example. **My board** returns to the game saved in this browser. To keep a line you played or previewed, use **Position → Copy PGN** before leaving the example.
+
+| Example | What to try |
+| --- | --- |
+| [The last pawn](http://127.0.0.1:8765/?example=promotion) | Move the pawn from b7 to b8 or choose one of the four pieces. The engine waits for your choice before analyzing. **Show solution** compares all four promotions from the starting position. The default build can show every move through mate. |
+| [Evans Gambit](http://127.0.0.1:8765/?example=evans) | Compare the leading lines after 8…Bb6. Switch to **Play** at 1500 without moving a piece. What does the forecast put first? Change the rating to see how the probabilities shift. |
+| [Down a queen](http://127.0.0.1:8765/?example=repetition) | Compare **Remove move history** and **Restore move history**. Both views start with the same board, player to move and halfmove clock. Only the game with a history allows Black to claim a draw. |
+
+### Reading a move forecast
+
+In **Play** with **Full power** off, each percentage estimates how often a player at the selected rating would choose that move. The board shows up to four choices, so their probabilities can sum to less than 100%. Select one to inspect the opponent's replies:
+
+- **Best reply** is the strongest reply found by the rating model's shallow search. A longer full-strength search can give a different answer.
+- **Visibility** estimates the chance of finding at least one reply within 55 centipawns of that best reply. If the probability for one look is `q`, the chance over `k` independent looks is `1 − (1 − q)ᵏ`.
+- **Hidden risk** is the average gap, in centipawns, between perfect defense in this search and the best reply among the choices considered. The model caps each reply's gap at six pawns.
+
+The [Evans Gambit forecast](forecast.png) illustrates the difference. At 1500 the model gives White **19.8%** for **9.Nc3**. After that move, it gives Black **97.5%** visibility in three independent looks. That second number includes every reply close enough to **9…Nge7**. Switch to **Distinct replies** to consider sets of different replies, weighted by the product of their individual probabilities. The display settings leave the engine's move selection unchanged.
 
 ## Command line
 
@@ -204,7 +225,7 @@ make sanitize
 
 `make test` checks the deployed network against a separate 64-bit calculation. `network-wide-test` uses synthetic 256-channel coefficients in its own build directory to exercise arithmetic near the signed 32-bit limit. To force the scalar evaluator, add `ARCH=-DPARALLAX_SCALAR` to either test command.
 
-Adjust the browser executable to your local Chromium installation. The browser test also accepts `--engine build/parallax-lite --lite` and `--engine build/parallax-five --five`. It checks the different endgame displays and replays a repetition from PGN.
+Adjust the browser executable to your local Chromium installation. The browser test also accepts `--engine build/parallax-lite --lite` and `--engine build/parallax-five --five`. It checks the different endgame displays, all four promotion choices, preview navigation, repetition with and without history, and restoration of the saved game after visiting the examples.
 
 For a quick installation check, run `.venv/bin/python tests/installed.py`. Add `--lite`, `--five` or `--combo` to check the corresponding `build/parallax-*` files alongside the default engine. The check launches each executable in an empty directory with no extra library path. It replays the lines for the repetition, bishop promotion and rook examples above.
 
@@ -219,7 +240,7 @@ For a match against a second UCI engine that honors node limits:
 .venv/bin/python tools/score_match.py match.pgn
 ```
 
-The runner plays both colors from each opening. It reports paired standard errors, time forfeits and games drawn at the ply limit. Equal nodes measure decisions at a fixed tree budget; use `--clock` with `--inc` or `--ms` to include throughput. For engines that ignore node limits, `--depth` requests a fixed UCI depth. Each engine may search a different number of nodes at that depth. See the [benchmark guide](../benchmarks/README.md) for a replay of the published match and the [experiment notes](../EXPERIMENTS.md) for the complete comparisons.
+The runner plays both colors from each opening. It reports paired standard errors, time forfeits and games drawn at the ply limit. Equal nodes measure decisions at a fixed tree budget; use `--clock` with `--inc` or `--ms` to measure play under wall-clock limits. For engines that ignore node limits, `--depth` requests a fixed UCI depth. Each engine may search a different number of nodes at that depth. See the benchmark guide to replay the [8,000-node match](../benchmarks/README.md#replay-the-960-game-match) and the separate [4 ms process CPU match](../benchmarks/README.md#replay-the-4-ms-cpu-match). The [experiment notes](../EXPERIMENTS.md) cover the complete comparisons.
 
 ## Data and training
 

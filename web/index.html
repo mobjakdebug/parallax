@@ -21,6 +21,7 @@
       <div class="actions">
         <button id="position" class="subtle" title="Open a FEN or PGN, or copy the game" aria-label="Position and export"><i data-icon="board"></i><span>Position</span></button>
         <button id="new" class="primary"><i data-icon="plus"></i>New game</button>
+        <a id="my-board" class="primary" href="/" title="Leave this example and return to your saved game" hidden><i data-icon="undo"></i>My board</a>
       </div>
     </div>
   </header>
@@ -38,6 +39,19 @@
       </div>
     </section>
     <aside aria-label="Engine controls">
+      <section class="panel" id="study" hidden>
+        <div class="row">
+          <h2><i data-icon="board"></i><span id="study-name"></span></h2>
+          <button id="reset-study" title="Restart this example"><i data-icon="undo"></i>Reset</button>
+        </div>
+        <div aria-live="polite">
+          <h3 id="study-prompt" hidden></h3>
+          <p id="study-note"></p>
+        </div>
+        <div id="study-choices" role="group" aria-label="Promote the b7 pawn" hidden></div>
+        <button id="solution" class="subtle" hidden><i data-icon="chart"></i>Show solution</button>
+        <a id="compare" hidden></a>
+      </section>
       <section class="panel" id="settings">
         <div class="row">
           <h2><i data-icon="sliders"></i>Playing strength</h2>
@@ -80,13 +94,16 @@
         </div>
         <div id="variation" class="row" hidden>
           <button id="preview" class="subtle"><i data-icon="play"></i>Explore line</button>
-          <div id="variation-steps" class="row" hidden>
-            <button id="return" class="subtle" title="Return to the game (Esc)"><i data-icon="undo"></i>Return</button>
-            <span id="at-ply" role="status"></span>
-            <div class="steps">
-              <button class="icon" id="pv-back" aria-label="Previous move in line"><i data-icon="back"></i></button>
-              <button class="icon" id="pv-next" aria-label="Next move in line"><i data-icon="next"></i></button>
+          <div id="variation-steps" hidden>
+            <div class="row">
+              <button id="return" class="subtle" title="Return to the game (Esc)"><i data-icon="undo"></i>Return</button>
+              <span id="at-ply" role="status"></span>
+              <div class="steps">
+                <button class="icon" id="pv-back" aria-label="Previous move in line"><i data-icon="back"></i></button>
+                <button class="icon" id="pv-next" aria-label="Next move in line"><i data-icon="next"></i></button>
+              </div>
             </div>
+            <input id="pv-ply" type="range" min="1" value="1" aria-label="Move in line">
           </div>
         </div>
         <div id="detail"></div>
@@ -137,6 +154,13 @@
       <div class="row"><button class="subtle" type="button" id="copy-fen"><i data-icon="copy"></i>Copy FEN</button><button class="subtle" type="button" id="copy-pgn"><i data-icon="copy"></i>Copy PGN</button></div>
       <p id="fen-error" role="alert"></p>
       <button class="primary wide" type="submit">Load in analysis<i data-icon="chart"></i></button>
+      <details id="examples">
+        <summary>Try an example</summary>
+        <p>Explore on a temporary board. Your saved game stays where you left it.</p>
+        <a href="?example=promotion">The last pawn <span>Promotion puzzle</span></a>
+        <a href="?example=evans">Evans Gambit <span>Opening analysis</span></a>
+        <a href="?example=repetition">Down a queen <span>Threefold repetition</span></a>
+      </details>
     </form>
   </dialog>
   <dialog id="promotion-dialog">

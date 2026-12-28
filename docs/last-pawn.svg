@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 372" role="img" aria-labelledby="title description">
+  <title id="title">Which promotion wins?</title>
+  <desc id="description">White to move after 99 halfmoves without a capture or pawn move. White king a8, pawn b7, knight b3. Black king a6. Choose a queen, rook, bishop or knight on b8.</desc>
+  <defs>
+    <linearGradient id="felt" x2="1" y2=".35">
+      <stop stop-color="#203e36"/><stop offset=".59" stop-color="#131e1f"/><stop offset="1" stop-color="#10191a"/>
+    </linearGradient>
+    <pattern id="board" width="76" height="76" patternUnits="userSpaceOnUse">
+      <path fill="#e0e6cf" d="M0 0h76v76H0z"/>
+      <path fill="#719382" d="M38 0h38v38H38zM0 38h38v38H0z"/>
+    </pattern>
+    <!-- The board's original silhouettes, on the same 64-unit grid as web/pieces.js. -->
+    <g id="king">
+      <path d="M19 43v-4C5 33 8 17 19 19q6 1 9 6-2-8 4-11 6 3 4 11 3-5 9-6c11-2 14 14 0 20v4l4 6v6H15v-6Z"/>
+      <path d="M32 5v9m-5-5h10" stroke-width="4.4"/>
+      <path fill="none" stroke="currentColor" d="M32 22v11M19 39q13-6 26 0M19 43q13-5 26 0M16 49q16-5 32 0"/>
+    </g>
+    <g id="knight">
+      <path d="M15 50c1-8 6-10 13-15 4-3 5-5 6-9-2 3-5 5-10 5l-6 6-7-2-2-6 10-14 8-4 1-7 6 6c15 2 22 18 16 40Z"/>
+      <path fill="none" d="M39 16c8 7 8 17 5 26M13 32l2-2M18 46h29"/>
+      <path fill="#171d21" stroke="none" d="M20 21l6-3-2 5h-4Z"/>
+      <path d="M14 49h36l2 7H12Z"/><path d="M16 50h32"/>
+    </g>
+    <g id="queen">
+      <path d="M18 39 9 19l13 9-2-15 9 12 3-17 3 17 9-12-2 15 13-9-9 20-3 5 6 6v5H15v-5l6-6Z"/>
+      <circle cx="9" cy="18" r="3.6"/><circle cx="20" cy="12" r="3.6"/><circle cx="32" cy="8" r="3.6"/>
+      <circle cx="44" cy="12" r="3.6"/><circle cx="55" cy="18" r="3.6"/>
+      <path fill="none" d="M18 38q14-6 28 0M21 43q11-4 22 0M16 50h32"/>
+    </g>
+    <g id="rook">
+      <path d="M13 10h9v7h6v-7h8v7h6v-7h9v13l-7 5v14l5 5v3H15v-3l5-5V28l-7-5Z"/>
+      <path d="M20 28h24M14 23h36M20 42h24M15 47h34M14 50h36l2 6H12Z"/>
+    </g>
+    <g id="bishop">
+      <path d="M21 40c-3-3-6-5-6-10 0-6 6-12 17-21 11 9 17 15 17 21 0 5-3 7-6 10l-1 4c8 4 10 4 10 10-8 2-14 1-20-3-6 4-12 5-20 3 0-6 2-6 10-10Z"/>
+      <circle cx="32" cy="9" r="4"/><path fill="none" d="M21 40h22M22 44h20M39 17l-8 11M24 36q8-3 16 0"/>
+    </g>
+  </defs>
+  <rect width="1000" height="372" rx="22" fill="url(#felt)"/>
+  <g font-family="Arial,Helvetica,sans-serif" font-weight="bold">
+    <g transform="translate(46 26)">
+      <rect width="304" height="304" rx="6" fill="url(#board)"/>
+      <g fill="#b0c5ba" font-size="15" text-anchor="middle">
+        <text x="-16 -16 -16 -16 -16 -16 -16 -16" y="24 62 100 138 176 214 252 290">87654321</text>
+        <text x="19 57 95 133 171 209 247 285" y="325">abcdefgh</text>
+      </g>
+      <g fill="#fffdf1" stroke="#171d21" color="#171d21" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" transform="scale(.59375)">
+        <use href="#king"/>
+        <use href="#king" y="128" fill="#24292f" color="#b6c1bf" stroke="#101417"/>
+        <use href="#knight" x="64" y="320"/>
+        <g transform="translate(64 64)">
+          <path d="M16 53v-2c0-5 6-5 8-9l3-10a10 10 0 1 1 10 0l3 10c2 4 8 4 8 9v2Z"/>
+          <path d="M23 33h18l-1 4H24ZM16 49h32l2 6H14Z"/>
+        </g>
+      </g>
+    </g>
+    <circle cx="425" cy="66" r="6" fill="#c4f477"/>
+    <text x="445" y="72" fill="#c4f477" font-size="18" letter-spacing="2.1">WHITE TO MOVE</text>
+    <path fill="none" stroke="#68b5a2" stroke-width="2" opacity=".48" d="M729 66h78l14-28h130"/>
+    <circle cx="807" cy="66" r="4" fill="#68b5a2"/>
+    <text x="416" y="133" font-size="44" letter-spacing="-1.4" fill="#f3f7eb">Which promotion wins?</text>
+    <text x="418" y="174" font-size="22" font-weight="normal" fill="#bfd0c9">99 halfmoves without a capture or pawn move.</text>
+    <g stroke="#3e544d" stroke-width="1.5" fill="#293b36">
+      <rect x="418" y="212" width="116" height="115" rx="14"/><rect x="556" y="212" width="116" height="115" rx="14"/>
+      <rect x="694" y="212" width="116" height="115" rx="14"/><rect x="832" y="212" width="116" height="115" rx="14"/>
+    </g>
+    <g fill="#fffdf1" stroke="#11191a" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 221)">
+      <use href="#queen" x="444"/><use href="#rook" x="582"/><use href="#bishop" x="720"/><use href="#knight" x="858"/>
+    </g>
+    <g text-anchor="middle" font-size="20" fill="#f3f7eb" transform="translate(0 309)">
+      <text x="476">b8=Q</text><text x="614">b8=R</text><text x="752">b8=B</text><text x="890">b8=N+</text>
+    </g>
+  </g>
+</svg>

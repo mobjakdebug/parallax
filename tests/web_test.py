@@ -216,6 +216,97 @@ def test(browser, url, screenshots, lite=False, five=False):
     page.close()
 
 
+def studies(browser, url, lite):
+    page = browser.new_page(viewport={'width': 390, 'height': 844})
+    errors, searches = [], []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('request', lambda req: searches.append(req.url) if req.url.endswith('/api/analysis') else None)
+    find = page.locator
+    page.goto(url)
+    find('#analyze').click()
+    find('[data-square="e2"]').click()
+    find('[data-square="e4"]').click()
+    expect(find('#moves button')).to_have_text('e4')
+    saved = page.evaluate('localStorage.getItem("parallax.game.1")')
+    find('#position').click()
+    find('#examples summary').click()
+    searches.clear()
+    find('#examples a[href="?example=promotion"]').click()
+    expect(find('#board .piece')).to_have_count(4)
+    expect(find('#study-choices button')).to_have_count(4)
+    expect(find('#arrows path')).to_have_count(0)
+    expect(find('#analysis-settings')).to_be_hidden()
+    expect(find('#insight')).to_be_hidden()
+    assert not searches, searches
+    # The board and the shortcuts both play a real move. An ordinary king
+    # move runs out the halfmove clock, even though it leaves the pawn on b7.
+    for choice, answer in [('queen', 'b8=Q stalemates'), ('rook', 'b8=R stalemates'),
+                           ('knight', 'b8=N+ draws'), (None, 'Kb8 draws')]:
+        if choice:
+            find('#study-choices button').filter(has_text=choice).click()
+        else:
+            find('[data-square="a8"]').click()
+            find('[data-square="b8"]').click()
+        expect(find('#study-prompt')).to_have_text(answer)
+        expect(find('#eval')).to_have_text('½–½' if choice == 'knight' else 'Draw')
+        find('#undo').click()
+        expect(find('#study-choices')).to_be_visible()
+    find('[data-square="b7"]').click()
+    find('[data-square="b8"]').click()
+    find('[data-promo="b"]').click()
+    expect(find('#study-prompt')).to_have_text('b8=B wins!')
+    find('#solution').click()
+    expect(find('.pv b')).to_have_text(['b8=B', 'b8=Q', 'b8=R', 'b8=N+'])
+    expect(find('#eval')).to_have_text('1–0' if lite else 'M31')
+    find('#preview').click()
+    if lite:
+        expect(find('#pv-ply')).to_be_hidden()
+    else:
+        expect(find('#at-ply')).to_have_text('1/61 · b8=B')
+        page.keyboard.press('End')
+        expect(find('#at-ply')).to_have_text('61/61 · Bc3#')
+        expect(find('#pv-next')).to_be_disabled()
+        find('#pv-ply').focus()
+        page.keyboard.press('Home')
+        page.keyboard.press('ArrowRight')
+        expect(find('#at-ply')).to_have_text('2/61 · Kb5')
+    page.keyboard.press('Escape')
+    expect(find('[data-square="b7"]')).to_have_attribute('aria-label', 'b7, White pawn')
+    expect(find('#moves button')).to_have_text('b8=B')
+    find('#reset-study').click()
+    expect(find('#study-choices')).to_be_visible()
+    expect(find('#moves button')).to_have_count(0)
+    for width in (320, 390, 768, 980, 1440):
+        page.set_viewport_size({'width': width, 'height': 900})
+        assert page.evaluate('document.body.scrollWidth <= innerWidth')
+    page.goto(url + '/?example=repetition')
+    expect(find('#eval')).to_have_text('½–½')
+    expect(find('.pv b').first).to_have_text('Kh4')
+    expect(find('#moves button')).to_have_count(7)
+    squares = find('.sq').evaluate_all('squares => squares.map(s => s.ariaLabel)')
+    find('#compare').click()
+    expect(find('#eval')).to_have_text('M7')
+    expect(find('.pv b').first).to_have_text('Kf4')
+    expect(find('#moves button')).to_have_count(0)
+    assert squares == find('.sq').evaluate_all('squares => squares.map(s => s.ariaLabel)')
+    find('#compare').click()
+    expect(find('#eval')).to_have_text('½–½')
+    page.goto(url + '/?example=evans')
+    expect(find('#moves button')).to_have_count(16)
+    expect(find('#moves button').last).to_have_text('Bb6')
+    find('#play').click()
+    expect(find('#kind')).to_have_text('Move forecast')
+    expect(find('#elo')).to_have_text('1500')
+    expect(find('.candidate')).to_have_count(4)
+    find('#flip').click()
+    assert page.evaluate('localStorage.getItem("parallax.game.1")') == saved
+    find('#my-board').click()
+    expect(find('#moves button')).to_have_text('e4')
+    expect(find('#study')).to_be_hidden()
+    assert not errors, errors
+    page.close()
+
+
 def bounds(browser, url):
     # Analysis usually requests four lines and the search only publishes
     # a bound for one line. Replay that wire format at a deterministic time.
@@ -254,7 +345,8 @@ if __name__ == '__main__':
         browser = manager.chromium.launch(executable_path=args.browser)
         try:
             test(browser, url, args.screenshots, args.lite, args.five)
+            studies(browser, url, args.lite)
             bounds(browser, url)
         finally:
             browser.close()
-    print('Browser: play, rating, reply subsets, streaming, bounds, tablebase results, preview, history, FEN, PGN, promotion and layout passed')
+    print('Browser: play, rating, reply subsets, streaming, bounds, tablebase results, preview, history, FEN, PGN, promotion, studies and layout passed')

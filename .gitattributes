@@ -1,6 +1,7 @@
 # Preserve the published benchmark records and generated model inputs byte for byte.
 src/*.inc -text linguist-generated=true
-benchmarks/*.pgn -text
+# Match exporters finish every game, including the last, with a blank line.
+benchmarks/*.pgn -text whitespace=-blank-at-eof
 benchmarks/*.tsv -text
 web/OFL.txt -text
 *.png binary

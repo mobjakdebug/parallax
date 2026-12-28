@@ -1,0 +1,16 @@
+[Event "Parallax · The last pawn"]
+[Site "Local"]
+[Date "????.??.??"]
+[Round "?"]
+[White "Parallax"]
+[Black "Parallax"]
+[Result "1-0"]
+[SetUp "1"]
+[FEN "K7/1P6/k7/8/8/1N6/8/8 w - - 99 1"]
+
+1. b8=B Kb5 2. Kb7 Kb4 3. Nc1 Kc3 4. Kc6 Kd4 5. Ne2+ Kd3 6. Ng3 Ke3
+7. Kc5 Kf2 8. Kd4 Kf3 9. Be5 Kf2 10. Ke4 Kg2 11. Ke3 Kg1 12. Kf3 Kh2
+13. Kf2 Kh3 14. Ne4 Kg4 15. Nd6 Kh3 16. Kf3 Kh4 17. Ne4 Kh3 18. Nf2+ Kh4
+19. Kf4 Kh5 20. Bf6 Kg6 21. Ne4 Kh6 22. Kf5 Kh5 23. Ng3+ Kh6 24. Bb2 Kh7
+25. Kf6 Kh6 26. Ba3 Kh7 27. Nf5 Kg8 28. Kg6 Kh8 29. Bb4 Kg8 30. Nh6+ Kh8
+31. Bc3# 1-0

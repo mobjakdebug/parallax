@@ -33,6 +33,7 @@ nav button{font-size:14px;padding:9px 18px;min-width:104px;color:var(--faint);fo
 nav button[aria-pressed=true]{color:var(--text);background:#2a3030;box-shadow:0 1px 4px #0002}
 nav button[aria-pressed=true] i{color:var(--accent)}
 .actions{gap:14px}
+#my-board{display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:9px}
 .primary,.subtle{font-size:14px;min-height:41px;padding:0 16px;letter-spacing:-.1px}
 .primary{background:var(--accent);color:var(--accent-fg);font-weight:740}
 .primary:hover:not(:disabled){background:#d6ff98;color:#152210}
@@ -40,7 +41,7 @@ nav button[aria-pressed=true] i{color:var(--accent)}
 .subtle{color:var(--secondary)}
 .actions .subtle{padding:0 10px}
 main{display:grid;grid-template-columns:var(--board) var(--rail);gap:var(--gutter);width:var(--width);margin:clamp(14px,3.3dvh,44px) auto 24px;align-items:stretch}
-#game{position:relative;width:var(--board)}
+#game{position:relative;width:var(--board);align-self:start}
 .player{min-height:56px;gap:11px}
 #top{padding-bottom:14px}
 #bottom{padding-top:14px;padding-right:85px}
@@ -89,6 +90,19 @@ aside{display:flex;flex-direction:column;gap:15px;min-width:0;align-self:stretch
 .panel{border-radius:16px;padding:var(--pad);border:1px solid var(--border);background:var(--panel);min-width:0}
 h2{font-size:16px;font-weight:650;letter-spacing:-.4px;gap:10px;line-height:24px}
 h2>i[data-icon]{color:var(--accent);width:20px;height:20px}
+#study{grid-column:1/-1;background:linear-gradient(120deg,#22312a,var(--panel) 78%);border-color:#36473e}
+#study h2{color:var(--accent)}
+#study h3{margin-top:20px;text-wrap:balance;line-height:1.2}
+#study p{font-size:14px;line-height:1.55;margin-top:9px;color:#c6d1cd}
+#reset-study{font-size:13px;color:var(--secondary);margin:-5px -6px;padding:6px;gap:5px}
+#reset-study i{width:16px;height:16px}
+#study-choices{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:20px}
+#study-choices button{flex-direction:column;gap:4px;background:#34423e;border:1px solid #465450;font-size:13px;padding:10px 0;text-transform:capitalize}
+#study-choices button:hover{background:#435740;border-color:var(--accent)}
+#study-choices svg{width:78%;max-width:54px}
+#solution,#compare{margin-top:14px;color:var(--accent);font-size:14px;font-weight:600}
+#solution{background:#313d2b;padding:0 10px;min-height:35px}
+#compare{display:inline-block;text-underline-offset:3px}
 .toggle{gap:8px;position:relative;color:var(--secondary);font-size:13px;font-weight:500}
 .toggle input,#colors input{position:absolute;opacity:0;width:1px;height:1px}
 .toggle span{width:31px;height:18px;border-radius:20px;background:#464d4e;display:flex;align-items:center;padding:3px;transition:background .2s}
@@ -149,6 +163,7 @@ select{background:#2c3233;border:1px solid #3a4141;border-radius:7px;font-size:1
 #variation .subtle:hover{background:#354139}
 #variation i{height:16px;width:16px}
 #variation-steps{width:100%}
+#pv-ply{margin-top:8px}
 #at-ply{font-size:13px;font-weight:600}
 #game.preview #surface{box-shadow:0 0 0 3px #c4f47788;border-radius:8px}
 #history{padding:calc(var(--pad) - 5px) var(--pad)}
@@ -188,9 +203,25 @@ textarea{display:block;background:#101314;border:1px solid var(--border);border-
 .import-kind button[aria-pressed=true]{color:var(--text);background:#2c3233}
 #import-note{font-size:13px;color:var(--faint);margin-top:6px}
 #fen-error{color:#ffae92}
+#examples{margin-top:18px;border-top:1px solid var(--border);padding-top:14px;font-size:14px}
+#examples summary{color:var(--secondary);cursor:pointer;font-weight:600}
+#examples p{margin:10px 0;font-size:13px}
+#examples a{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:9px 0;font-weight:600;text-decoration:none}
+#examples a:hover{text-decoration:underline}
+#examples span{color:var(--secondary);font-size:12px;font-weight:400;text-align:right}
 #math-dialog{width:min(490px,100% - 32px)}
 .formula{padding:16px 20px;text-align:center;background:#121718;color:var(--accent);border-radius:10px;font-size:19px}
 .credit{font-size:12px;margin-bottom:0;color:var(--faint)}
+@media(min-width:960px){
+  aside:has(#study:not([hidden])){--pad:16px;gap:10px}
+  #study:not([hidden])~.panel .rating{margin:6px 0 0}
+  #study:not([hidden])~#analysis-settings :is(.balance,.ticks){display:none}
+  #study:not([hidden])~#insight #candidates{min-height:0;margin-block:8px;gap:2px}
+  #study:not([hidden])~#insight .candidate{padding-block:5px}
+  #study:not([hidden])~#insight #detail{padding-top:9px}
+  #study:not([hidden])~#history #moves{height:60px;margin-top:4px}
+  #study:has(#study-choices:not([hidden])){padding:24px}
+}
 @media(min-width:960px) and (max-height:850px){
   :root{--pad:18px;--board:min(640px,calc(100vw - 450px),max(502px,100dvh - 204px))}
   .topbar{height:67px}main{margin:14px auto}aside{gap:11px}.rating{margin:10px 0 6px}output{font-size:33px}
@@ -204,6 +235,7 @@ textarea{display:block;background:#101314;border:1px solid var(--border);border-
   main{display:block;margin:18px auto}.actions{gap:6px}.actions .subtle span{display:none}
   aside{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}#history{grid-column:1;grid-row:2}
   #insight{grid-column:2;grid-row:1/3}#moves{margin-top:6px}#detail{flex-wrap:wrap}.metric span{font-size:11px}.status{grid-column:1/-1}
+  #study:not([hidden])~#history{grid-row:3}#study:not([hidden])~#insight{grid-row:2/4}
   nav button{padding:8px 14px;min-width:84px}.rating{margin:12px 0 6px}.panel{border-radius:14px}
 }
 @media(max-width:700px){
@@ -216,6 +248,7 @@ textarea{display:block;background:#101314;border:1px solid var(--border);border-
   #game-tools{right:2px;bottom:0}.captures .piece{width:17px;height:17px;margin-left:-7px}
   aside{display:flex;gap:10px;margin:14px 5px 0}.status{order:-1;padding:0 6px}.panel{border-radius:12px}
   #settings,#analysis-settings{position:relative}output{font-size:29px}.rating small{font-size:14px}.rating{margin:8px 0 4px}
+  #study h3{font-size:20px;margin-top:12px}#study-choices{margin-top:12px}#study-choices button{padding:6px 0}#study-choices svg{max-width:43px}
   h2{font-size:15px}#candidates{margin:10px -8px;min-height:120px}.candidate{padding-block:5px}#detail{padding-top:12px}
   #board{border-radius:5px}.metric span{font-size:12px}.player-text{gap:5px}
 }
