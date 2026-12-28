@@ -90,6 +90,17 @@ void tableTests() {
     require(h.move == promotion && !h.forced, "TT move preservation");
     tt.clear();
     require(tt.probe(15, 2).bound == None && tt.hashfull() == 0, "clear TT");
+    // All four entries share a bucket. An update and a replacement must
+    // leave the last slot reachable, even after the generation changes.
+    constexpr Bits stride = 1 << 14;
+    for (int i = 0; i < 4; ++i) tt.save(15+i*stride, 0, 2+i, i, 0, Exact, m);
+    tt.save(15+stride, 0, 7, 51, 0, Exact, promotion);
+    tt.next();
+    tt.save(15+4*stride, 0, 8, 52, 0, Lower, m);
+    require(tt.probe(15,0).bound == None && tt.probe(15+stride,0).move == promotion &&
+            tt.probe(15+3*stride,0).score == 3 && tt.probe(15+4*stride,0).score == 52, "TT bucket replacement");
+    tt.clear();
+    require(tt.probe(15+3*stride,0).bound == None, "stale TT entry after clear");
     // Include the ends of tables before and after the allocation crosses
     // two MiB. Non-power-of-two sizes round down to the last full table.
     for (unsigned mb : {2, 7, 4, 1}) {
@@ -399,6 +410,13 @@ void historyTests() {
                         {"c5c4","e5g3","h7h4","g3g7","h4h7","g7g3","h7h4","g3g7","h4h7","g7g8",
                          "h7f7","g8b8","f7f1","b8g8","f1f7","g8b8","c4c5","b8e5","c5c4","e5e3","f7f1"});
     exhausted(choices,"e3e7",Mate-65);
+    // Prove the winning and losing sides with the smaller interior budget.
+    // Both used to require an isolated probe beyond 4,096 steps.
+    check(choices,"a5a6",Mate-65);
+    check(play("1R1K4/6q1/8/8/7k/8/8/8 w - - 20 1",
+               {"d8e8","g7d4","b8d8","d4g7","d8b8","g7d4","b8c8","h4g5","c8c1","g5h4","c1c8","h4g5",
+                "c8c1","g5g6","c1e1","d4g1","e1e5","g1g2","e5e1","g2g1","e1e5","g6h6","e8f7","g1c1",
+                "e5b5","c1g1","b5e5","g1c1","e5b5","c1g1","b5c5","g1g4","f7e7","g4g8"}),"c5c6",-Mate+62);
     // The top two moves can still be proved when the third is too costly
     // in isolation. Check root ordering as well as both mating lines.
     Limits top;

@@ -75,23 +75,29 @@ One more to try: **[Down a queen](http://127.0.0.1:8765/?example=repetition)**. 
 
 ## Benchmarks
 
-The release played the original engine under two limits. Each match used **480 distinct openings**, played once with each color. The two opening sets were disjoint.
+The current engine (`arc`) uses changes in evaluation to order quiet moves and spends less search on losing captures that give check. In endings it can rule out unreachable repetitions before exploring every branch. The [rating model](EXPERIMENTS.md#rating-mode-and-build-checks) reproduced all **1,550** seeded searches against the previous version (`meridian`).
+
+| Test | `meridian` | `arc` | Conditions |
+| --- | ---: | ---: | --- |
+| [Included puzzles](benchmarks/README.md#puzzle-accuracy) | 479 / 500 | **482 / 500** | 25,000 nodes · development set |
+| [Fresh Lichess puzzles](benchmarks/README.md#replay-the-9000-node-comparison) | 1,708 / 2,000 | 1,708 / 2,000 | 9,000 nodes · 34 gains, 34 losses |
+| [Strategic Test Suite](benchmarks/README.md#sts-and-arasan) | 109,683 | **110,525** | 12,000 nodes · 1,436 positions with partial credit |
+| [Arasan 2026](benchmarks/README.md#sts-and-arasan) | 31 / 173 | **36 / 173** | 12,000 nodes · best or avoid moves |
+| [Five-piece game positions](benchmarks/README.md#five-piece-game-positions) | 4 errors | **3 errors** | 8,000 nodes · 590 of 1,500 positions had a move that could worsen the outcome |
+| [Endgames with repetition](benchmarks/README.md#repetition-positions) | 16,559 / 16,560 | **16,560 / 16,560** | 14.15% fewer proof steps at the same limit |
+
+On [750 game positions](EXPERIMENTS.md#final-move-comparison) the two builds chose different moves 112 times. With 75,000 nodes per move, Stockfish 16 preferred the new choice in 59 cases and the previous one in 46, with seven ties. Tripling the judge budget gave 54 preferences each and four ties. The average change across all 750 fell from **+0.89 ± 0.53** to **+0.42 ± 0.59 centipawns** (paired standard errors).
+
+At [100,000 nodes](benchmarks/README.md#longer-searches-on-three-more-suites), the new build solved four more Eigenmann endgames, tied on Eigenmann Rapid and solved two fewer Win at Chess positions.
+
+Each [head-to-head match](benchmarks/README.md#arc-against-meridian) used **240 distinct openings**, played once with each color.
 
 | Limit per move | Wins · draws · losses | Score | Approx. 95% interval | Games |
 | --- | ---: | ---: | ---: | --- |
-| [8,000 nodes](benchmarks/README.md#replay-the-960-game-match) | 319 · 369 · 272 | **52.45%** | 50.12–54.78% | [PGN](benchmarks/match-8000.pgn) |
-| [4 ms process CPU target](benchmarks/README.md#replay-the-4-ms-cpu-match) | 417 · 303 · 240 | **59.22%** | 56.81–61.63% | [PGN](benchmarks/match-cpu-4ms.pgn) |
+| 3 ms process CPU target | 178 · 149 · 153 | 52.60% | 48.87–56.33% | [PGN](benchmarks/match-arc-3ms.pgn) |
+| 8,000 nodes | 165 · 168 · 147 | 51.88% | 48.23–55.52% | [PGN](benchmarks/match-arc-8000.pgn) |
 
-Both results describe this opponent and these short searches. The scores count a draw as half a point. Neither result establishes a tournament Elo rating.
-
-| Test | Result | Conditions |
-| --- | ---: | --- |
-| [Included puzzle suite](benchmarks/puzzles-25000.tsv) | **479 / 500** | 25,000 nodes per puzzle · exact first move |
-| [Confirmation puzzles](EXPERIMENTS.md#confirmation-at-18000-nodes) | **1,671 / 1,988** | 27 more solved than the original at 18,000 nodes |
-| [Search throughput](EXPERIMENTS.md#cpu-measurements) | **+6.5% to +9.9%** | Two CPU tests against the previous control · 480 identical search trees |
-| [Endgames with repetition history](EXPERIMENTS.md#selection-at-a-fixed-proof-budget) | **16,559 / 16,560** | Independently verified decisions · ordinary search on exhaustion |
-
-[Replay all 1,920 games and run the benchmarks →](benchmarks/README.md)
+Scores count draws as half a point. These short searches leave the playing-strength gain uncertain. [Run the benchmarks](benchmarks/README.md) or replay the previous version's matches against the original engine at [8,000 nodes](benchmarks/README.md#replay-the-960-game-match) and [4 ms of CPU time](benchmarks/README.md#replay-the-4-ms-cpu-match).
 
 ## Choose a build
 

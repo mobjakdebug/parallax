@@ -87,7 +87,24 @@ struct Budget {
 struct History {
     Score quiet[2][4][4096]{};
     Score captures[1024][7]{};
-    Score continuation[1024][1024]{};
+    // Only quiet moves update continuation history. Read missing rows
+    // through the immutable no-predecessor row until their first update.
+    struct Continuation {
+        static constexpr int Size = (piece(Black,King)+1)*64;
+        alignas(64) Score rows[Size][Size];
+        std::uint16_t index[Size]{};
+
+        Continuation() { std::fill_n(rows[0],Size,0); }
+        const Score* operator[](int previous) const { return rows[index[previous]]; }
+        Score& cell(int previous, int next) {
+            assert(previous > 0 && previous < Size && next >= 0 && next < Size);
+            if (!index[previous]) {
+                std::fill_n(rows[previous],Size,0);
+                index[previous] = previous;
+            }
+            return rows[previous][next];
+        }
+    } continuation;
     Score correction[2][16384]{};
     Score pieceCorrection[2][2][8192]{};
     Score sequenceCorrection[2][16384]{};
@@ -492,8 +509,8 @@ class Worker {
         if (p.tactical(m)) History::adjust(hist.captures[idx][p.victim(m)], delta);
         else {
             History::adjust(hist.quiet[p.turn][risk(ss->danger,m)][butterfly(m)], delta);
-            if (ss->previous) History::adjust(hist.continuation[ss->previous][idx], delta);
-            if (ss > stack && ss[-1].previous) History::adjust(hist.continuation[ss[-1].previous][idx], delta/2);
+            if (ss->previous) History::adjust(hist.continuation.cell(ss->previous,idx), delta);
+            if (ss > stack && ss[-1].previous) History::adjust(hist.continuation.cell(ss[-1].previous,idx), delta/2);
         }
     }
     void cutoff(Frame* ss, Move m, int d, const MoveList& tried) {
@@ -557,8 +574,12 @@ class Worker {
         for (int i = 0; i < moves.n; ++i) {
             auto [m, safe, priority] = moves.next(i);
             push(ply, m);
+            // In a full-strength scout, a check alone needn't justify a
+            // losing capture. Keep mates, evasions and promotions, and keep
+            // checking sacrifices in PV searches and the rating reply scan.
+            if (!check && !m.promo() && priority < -50000 &&
+                (!ss[1].checks || (!pv && !opts.limitStrength && ss[1].pos.hasMove(ss[1].checks)))) continue;
             if (!check && !m.promo() && !ss[1].checks) {
-                if (priority < -50000) continue;
                 if (!ss->incoming || m.to() != ss->incoming.to()) {
                     if (++captures > 3 && !pv) continue;
                     const int floor = stand + 125;
@@ -623,6 +644,17 @@ class Worker {
         if (!check) {
             raw = h.eval == Infinity ? rawEval(ply) : h.eval;
             eval = hist.corrected(p, raw, ss->sequence);
+        }
+        // Give a quiet move a small history update even if its child is
+        // pruned below. Compare static scores from the mover's perspective,
+        // allowing for the change of tempo. Leave sparse endings, PVs,
+        // singular verification and the rating model on their usual path.
+        if (!opts.limitStrength && !excluded && !check && !pv && ss->incoming && ss[-1].eval != Infinity &&
+            !ss[-1].pos.tactical(ss->incoming) && p.population >= 13) {
+            const auto& before = ss[-1];
+            const auto m = ss->incoming;
+            const int gain = std::clamp(-eval-before.eval+14,-100,100);
+            History::adjust(hist.quiet[~p.turn][risk(before.danger,m)][butterfly(m)], 2*gain);
         }
         ss->eval = eval;
         const bool improving = !check && ply >= 2 && ss[-2].eval != Infinity && eval > ss[-2].eval;
@@ -761,7 +793,7 @@ class Worker {
                     if (reduce >= 2 && score > best + 60 + 2*depth && ply < currentDepth) ++d;
                     score = -search(ply+1, d, -alpha-1, -alpha, false, !cutNode);
                     if (!abort && !tactical && ss->previous)
-                        History::adjust(hist.continuation[ss->previous][indexOf(p,m)],
+                        History::adjust(hist.continuation.cell(ss->previous,indexOf(p,m)),
                                         std::min(1600,80*depth)*(score > alpha ? 1 : -1));
                 }
                 if (pv && score > alpha && score < beta && !abort)
@@ -906,6 +938,7 @@ public:
         stack[0].incoming = game.last;
         if (game.last) stack[0].previous = indexOf(game.pos, Move(game.last.to(), game.last.to()));
         if (opts.neural) { stack[0].acc.init(game.pos); stack[0].valid = true; }
+        roots.reserve(moves.size());
         for (Move m : moves) roots.push_back(Root{m, -Infinity, 0, {m}});
         // Even an immediate stop must have a useful legal fallback. Check
         // for mate before a large capture tree can exhaust the first ply.
@@ -915,7 +948,7 @@ public:
             for (auto& root : roots) {
                 const auto child = game.pos.after(root.move);
                 root.mate = child.check() && !child.hasMove();
-                root.priority = notice::Features(ctx, root.move).score(w);
+                root.priority = notice::Features(ctx, root.move, child).score(w);
             }
             std::stable_sort(roots.begin(), roots.end(), [](const Root& a, const Root& b) {
                 return a.mate != b.mate ? a.mate : a.priority > b.priority;
@@ -1194,7 +1227,8 @@ Result Engine::search(const Game& game, const Limits& limits, const Options& opt
     if (limits.nodes) n = std::min<std::uint64_t>(n,std::max<std::uint64_t>(1,limits.nodes/4096));
     if (budget.hard >= 0) n = std::min<std::int64_t>(n,std::max<std::int64_t>(1,budget.hard/5));
     budget.solo = n == 1;
-    while (int(impl->histories.size()) < n) impl->histories.push_back(std::make_unique<History>());
+    // Default initialization keeps the unused continuation rows untouched.
+    while (int(impl->histories.size()) < n) impl->histories.push_back(std::make_unique_for_overwrite<History>());
     auto make = [&](int id) {
         return std::make_unique<Worker>(impl->table, *impl->histories[id], budget, game, limits, opts, id, moves);
     };

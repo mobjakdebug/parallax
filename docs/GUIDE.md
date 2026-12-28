@@ -159,6 +159,18 @@ The optional rook tables rank legal moves by the fifty-move clock and distance t
 
 For a game example, send `position fen 8/8/8/p4R2/7K/r7/4k3/8 b - - 0 50` and `go nodes 1` to `build/parallax-five`. Black preserves the win with **50...a4** (`a5a4`). The ordinary search chose **50...Kd1** at both 8,000 and 50,000 nodes, allowing a draw.
 
+In this [second rook ending](../EXPERIMENTS.md#five-piece-game-positions), Black has just one way to draw. Try these commands in a fresh session with the default engine:
+
+```text
+uci
+setoption name Hash value 8
+ucinewgame
+position fen 8/8/8/2R2k2/8/KP3r2/8/8 b - - 0 60
+go nodes 8000
+```
+
+The new search finds **60…Ke6!** (`f5e6`). Its estimate of −165 centipawns still favors White. The five-piece build returns the same move and an exact draw immediately. The previous default build played **60…Kf6?** at this limit and found the draw at 32,000 nodes.
+
 ## Independent endgame checks
 
 Install the [test dependencies](#verification-and-measurement) first. The [sample rook games](../benchmarks/rook-endings.pgn) can also be opened directly in a chess GUI.
@@ -199,6 +211,7 @@ make test build/fourbase
 python3 tools/endgames/reference.py runs/reference --pieces 5
 .venv/bin/python tests/fivebase.py runs/reference --engine build/parallax-five --count 1000
 .venv/bin/python tests/rook_play.py --syzygy runs/reference --engine build/parallax-five
+.venv/bin/python tools/score_endings.py benchmarks/endings-8000.tsv --syzygy runs/reference --engine build/parallax-five --verify five
 ```
 
 With both readers available, run `.venv/bin/python tests/table_modes.py runs/reference --engine build/parallax-combo` to check native precedence, option changes and rating behavior with Syzygy loaded. This uses `./parallax` as the rating reference. Build the two executables for the same CPU target.
@@ -219,6 +232,10 @@ make sanitize
 .venv/bin/python tests/differential.py
 .venv/bin/python tests/parallel_search.py
 .venv/bin/python tests/rating_cache.py
+.venv/bin/python tests/mate_history.py
+.venv/bin/python tests/epd_test.py
+.venv/bin/python tests/decisions_test.py
+.venv/bin/python tests/endings_test.py
 .venv/bin/python tests/web_test.py --browser /usr/bin/google-chrome
 .venv/bin/python tools/puzzles.py --nodes 25000
 ```
@@ -233,6 +250,8 @@ For a quick installation check, run `.venv/bin/python tests/installed.py`. Add `
 
 `tests/parallel_search.py` checks shared node limits, MultiPV, restricted moves and the return to rating mode with two to six search threads. `tests/rating_cache.py` checks a promotion decision before and after solving a bishop-and-knight ending in the same process. Both accept `--engine PATH`. For exact comparisons of the rating model's floating-point explanations, compile both engines for the same CPU target.
 
+The [9,000-node comparison](../benchmarks/README.md#replay-the-9000-node-comparison) includes the positions and first moves for both builds. For an external position test, see the [STS and Arasan benchmark](../benchmarks/README.md#sts-and-arasan). It compares two Parallax builds on the same diagrams, with partial credit for STS moves and support for EPD `bm` and `am` answers. The [repetition benchmark](../benchmarks/README.md#repetition-positions) checks mate distances, move rankings and proof budgets at the root and again after each first move.
+
 For a match against a second UCI engine that honors node limits:
 
 ```sh
@@ -240,7 +259,7 @@ For a match against a second UCI engine that honors node limits:
 .venv/bin/python tools/score_match.py match.pgn
 ```
 
-The runner plays both colors from each opening. It reports paired standard errors, time forfeits and games drawn at the ply limit. Equal nodes measure decisions at a fixed tree budget; use `--clock` with `--inc` or `--ms` to measure play under wall-clock limits. For engines that ignore node limits, `--depth` requests a fixed UCI depth. Each engine may search a different number of nodes at that depth. See the benchmark guide to replay the [8,000-node match](../benchmarks/README.md#replay-the-960-game-match) and the separate [4 ms process CPU match](../benchmarks/README.md#replay-the-4-ms-cpu-match). The [experiment notes](../EXPERIMENTS.md) cover the complete comparisons.
+The runner plays both colors from each opening. It reports paired standard errors, time forfeits and games drawn at the ply limit. Equal nodes measure decisions at a fixed tree budget; use `--clock` with `--inc` or `--ms` to measure play under wall-clock limits. For engines that ignore node limits, `--depth` requests a fixed UCI depth. Each engine may search a different number of nodes at that depth. See the [benchmark guide](../benchmarks/README.md#arc-against-meridian) for replay commands and the [experiment notes](../EXPERIMENTS.md) for results and uncertainty.
 
 ## Data and training
 

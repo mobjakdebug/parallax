@@ -144,6 +144,11 @@ $(BUILD)/pawnbase: tests/pawnbase.cpp $(BUILD)/board.o $(BUILD)/retro-kpk.o $(BU
 
 FOUR_TEST = $(addprefix $(BUILD)/,board.o kpk.o matebase.o pawnmate.o threebase.o fourbase.o fourdata.o)
 
+ifeq ($(FOUR),1)
+$(BUILD)/proof-bench: tests/proof_bench.cpp $(FOUR_TEST)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ $(LDFLAGS) $(LDLIBS) -o $@
+endif
+
 $(BUILD)/fourbase: tests/fourbase.cpp $(FOUR_TEST)
 	$(CXX) $(CPPFLAGS) $(FATHOM_CPPFLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -lfathom $(LDLIBS) -o $@
 

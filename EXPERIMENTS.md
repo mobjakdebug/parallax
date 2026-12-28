@@ -1,10 +1,160 @@
 # Measuring Parallax
 
-The [benchmark guide](benchmarks/README.md) lists commands you can run from a fresh checkout, including replays of the [fixed-node](benchmarks/match-8000.pgn) and [process CPU](benchmarks/match-cpu-4ms.pgn) matches. This notebook describes the development environment. Names such as `meridian` and `base` identify frozen builds. Paths under `runs/` refer to local research data outside the repository. Neither a frozen opponent nor a downloaded table is required to build the engine.
+The [benchmark guide](benchmarks/README.md) lists commands you can run from a fresh checkout. Names such as `arc`, `meridian` and `base` identify frozen builds. Paths under `runs/` refer to local research data outside the repository. The engine builds without a frozen opponent or downloaded tables.
+
+## Search and endgame experiments after Meridian
+
+The control for this round was `meridian`, built from the engine sources in `788abc5`. The integrated build, `arc`, combines the `raven` search with the implementation changes tested in `quick` and the new repetition solver. Both executables use the same neural network, SHA-256 `05cf3cf2cd99f39ddf7ebaf3e2bcb73626b791395bdbc2d6ce416994c9edae9a`. The [earlier comparisons](#direct-comparison-with-the-original-engine) cover `meridian` against `base`.
+
+### Position sources and separation
+
+We took prefixes of two [Lichess CC0 exports](https://database.lichess.org/): the December 2026 puzzle snapshot and the February 2026 standard rated games. The latter yielded 196,551 complete games with 13,316,437 plies, including 2,190,965 scores from 33,165 annotated games. We blocked 64,321 earlier diagrams, admitted a single position per source game within each pool and removed 472 more matches against 20 training and validation sources. The six samples have 8,550 distinct piece placements. Earlier reserved test sets stayed closed.
+
+| Stage | Puzzles | Game histories | Use |
+| --- | ---: | ---: | --- |
+| Development | 2,000 | 900 | Search experiments and candidate selection |
+| First comparison | 2,000 | 900 | `swift` against `meridian` |
+| Final comparison | 2,000 | 750 | Integrated candidate against `meridian` |
+
+Eligible puzzles had ratings of 2000–2999, popularity ≥85, at least 100 plays, multiple legal moves and no `mateIn1` tag. Each sample has 400 positions in each of five disjoint groups, assigned in order: defense/equality, quiet move, endgame, mate, other. A solve requires the annotated first move. Game histories came from games with both ratings ≥1650, at least 40 plies, and a position after at least 14 plies with an annotation within 135 cp of equality. Eligible positions had at least three legal moves and no previous occurrence. Each split has equal numbers of openings (through ply 24), middlegames and endings (5–12 pieces, taking priority). Searches used actual move histories for games. The samples are deliberately balanced; their scores describe those mixes.
+
+The downloaded prefixes were the first 48 MiB of [the puzzle CSV](https://database.lichess.org/lichess_db_puzzle.csv.zst) (last modified December 1, SHA-256 `a02dbb13e348e724eece4cb3f0bb6d0eca32f1f0e62b235346527d49a347a194`) and 96 MiB of [the February PGN](https://database.lichess.org/standard/lichess_db_standard_rated_2026-02.pgn.zst) (`53231ed7545752b3e012d38a4445031e92b2cd37d9f4f43a1f16869bd44f6b80`). The puzzle URL changes over time. The [final comparison file](benchmarks/decisions-9000.tsv) includes all the inputs and first moves so it can be replayed without either download.
+
+### What the search trials showed
+
+We sampled each development search at 24 limits, from `floor(6000 × 5/28)` to 6,000 nodes, with one worker and a fresh 8 MiB hash. The unit of analysis is a position, averaging its 24 results before computing paired standard errors. The last limit also gives a conventional exact-move score. Both the older hard puzzles and the scored `mixed` positions are development sets.
+
+| Build | New puzzles solved | Older hard puzzles solved | Mean gain on new puzzles (pp) | Mean gain on hard puzzles (pp) | Mean loss reduction on 3,344 scored positions (cp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `meridian` | 1,644 | 1,533 | — | — | — |
+| `swift` | 1,654 | 1,532 | 0.625 ± 0.124 | 0.464 ± 0.146 | 0.700 ± 0.127 |
+| `raven` | 1,661 | 1,526 | 0.923 ± 0.259 | 0.474 ± 0.258 | 0.970 ± 0.293 |
+
+`raven` improved the aggregate result at all 24 limits on the new puzzles and scored positions. On the older hard puzzles it improved at 20 limits but lost at four, including the three largest. Results at neighboring limits share the same search, so the 24 limits cannot be treated as independent trials.
+
+`swift` skips losing checking captures in non-PV quiescence searches, preserving checkmates, evasions and promotions. `raven` also adjusts quiet-move history using the change in static evaluation after a move, with a tempo allowance and capped update. It does this outside PV and singular verification nodes when at least 13 pieces remain. Both heuristics leave the rating search alone. Other trials varied aspiration windows, capture limits, late-move reductions, extensions, null moves, threat and recapture ordering, history updates, forward pruning and evaluation. Pilot screens used the same 480 hard puzzles and 480 scored positions for each variant. Results on data used to pick a variant are exploratory.
+
+Two batches covered 13 and 22 trial settings plus controls. The following examples show the mean improvement **over `swift`** across the 24 limits. Reducing static evaluation error or searching fewer branches was insufficient on its own to select a change.
+
+| Trial | Hard puzzles (pp) | Scored positions (cp) |
+| --- | ---: | ---: |
+| Quiet history from evaluation change (`raven`) | −0.009 ± 0.353 | +2.053 ± 0.767 |
+| Same update at 13–28 pieces only | −0.009 ± 0.353 | +1.899 ± 0.696 |
+| Require a non-losing exchange on more quiescence captures | +0.182 ± 0.094 | −0.768 ± 0.394 |
+| Extra reduction on late quiet root moves | −0.217 ± 0.571 | −0.371 ± 0.704 |
+| More aggressive late-move pruning | −1.510 ± 0.711 | −1.012 ± 0.897 |
+| Correct evaluation by material phase | −0.686 ± 0.742 | +0.232 ± 0.927 |
+
+After freezing `arc`, we tested eight further variations on the same two development samples. Updating history only on improvements lost 0.944 ± 0.670 cp on the scored positions. Updating only on declines gained 0.443 ± 0.357 pp on puzzles but lost 1.493 ± 0.802 cp on the scored positions. Computing a new attack map for moves tried before quiet moves were scored changed just 15 of 480 final choices on the scored set (−0.197 ± 0.398 cp). Varying the update by depth gained 0.091 ± 0.435 cp and lost 0.069 ± 0.181 pp. We retained both positive and negative updates at the original scale.
+
+For a second view we asked Stockfish 16 to evaluate both children on disagreements. It used one thread and a fresh 8 MiB hash per child. We clipped each paired change to ±300 cp and included agreements as zeros. At 25,000 judge nodes per child on the 900 development histories, `swift` gained 0.597 ± 0.399 cp and `raven` lost 0.042 ± 0.865 cp. More aggressive variants also illustrate the risk of selecting by puzzles alone: `wind` solved 1,669 new puzzles but lost 1.320 ± 1.251 cp on game histories.
+
+On the first comparison at 9,000 nodes, `swift` gained 13 solves and lost 12 (1,722 vs 1,721). It changed 44/900 game moves, gaining 1.258 ± 0.716 cp with a 75,000-node judge. Its 3 ms process CPU match scored 136 wins, 109 draws and 139 losses (49.61%, paired SE 2.11 pp). An earlier `perch` trial scored 78/47/67 (52.86%, SE 3.35 pp). Both matches used distinct color-reversed openings. Neither resolved a playing-strength difference.
+
+We also fitted three corrections to static evaluation on 292,031 quiet positions, separating 23,209 training and 5,862 validation games. The sample excluded all 3,750 game candidates and protected piece placements. Varying coefficients by material phase reduced validation mean absolute error from 51.177 to 50.351 cp on positions within 200 cp of equality. Simplified corrections in search did not establish a corresponding benefit. The production evaluation and weights stayed unchanged.
+
+### Final move comparison
+
+Before evaluating `arc` we fixed its sources, the two final sample digests, the 9,000-node limit, the 75,000-node judge and the 240-opening CPU match. The selection file has SHA-256 `13351253830145e3593eca58df401b9dfb0b210ced0d0f4045c066facee77300`. One thread, a fresh 8 MiB hash and no opening book were used for each position. Both UCI executables reproduced all recorded first moves and node counts.
+
+| Puzzle group | `meridian` | `arc` | Changed moves | Gains | Losses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Defense / equality | 324 | 329 | 17 | 9 | 4 |
+| Quiet move | 304 | 305 | 31 | 12 | 11 |
+| Ending | 347 | 345 | 12 | 3 | 5 |
+| Mate | 388 | 387 | 3 | 0 | 1 |
+| Other | 345 | 342 | 35 | 10 | 13 |
+| **All 2,000** | **1,708** | **1,708** | **98** | **34** | **34** |
+
+The overall paired change was 0.000 ± 0.412 percentage points. On [the included 500 puzzles](benchmarks/README.md#puzzle-accuracy), a separate development test at 25,000 nodes, the score went from 479 to 482. We also used [STS and Arasan](benchmarks/README.md#sts-and-arasan) during selection. On the filtered STS sample 184 scores rose and 154 fell. On Arasan, 12 positions became solves and seven became misses. These public suites are supplementary evidence.
+
+| Game histories | Changed moves | Judge favored `arc` | Favored `meridian` | Tied changes | Mean gain ± paired SE (cp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Opening | 62 / 250 | 28 | 31 | 3 | +0.172 ± 1.034 |
+| Middlegame | 47 / 250 | 30 | 15 | 2 | +2.476 ± 1.217 |
+| Ending | 3 / 250 | 1 | 0 | 2 | +0.008 ± 0.008 |
+| **All** | **112 / 750** | **59** | **46** | **7** | **+0.885 ± 0.533** |
+
+Stockfish 16 evaluated 224 children, searching 16,811,416 nodes in total. The largest changes were −96 and +146 cp, so the ±300 cp cap did not affect the result. Agreement on the other 638 histories contributes zero to the mean. Most of the gain came from middlegames. The approximate 95% interval over all 750 positions is −0.16 to +1.93 cp. The judge has limited depth and the subgroup results warrant caution.
+
+For a sensitivity check, we kept the choices fixed and [tripled the judge budget](benchmarks/review-225000.tsv) to 225,000 nodes per child. The new evaluations used 50,434,427 nodes. The judge favored each build 54 times, tied four and reversed 22 preferences outright. The overall difference became **+0.420 ± 0.589 cp** (approximate 95% interval −0.73 to +1.57 cp). Openings changed to −0.416 ± 1.173 cp, middlegames to +1.668 ± 1.320 cp and endings stayed at +0.008 ± 0.008 cp. This is a second measurement of the same positions. At both budgets, the largest gain from the first comparison (`f25377`, 14…Bg4 instead of 14…Qg5) remained positive (+146, +99 cp), and the largest loss (`f45977`, 16…Nb6 instead of 16…Qc7) remained negative (−96, −103 cp).
+
+We then tested the same binaries at **100,000 nodes** on [three more public suites](benchmarks/README.md#longer-searches-on-three-more-suites). Of 511 source rows, 140 appeared in the training or validation sources, four matched previous test diagrams, and two repeated a diagram across suites. One duplicate was also in the training or validation sources. The 366 remaining placements were absent from all 13,316,437 played plies of the February archive. We checked every scored move against the original EPD answers. `arc` tied the Eigenmann Rapid Engine Test (35/80), gained four on the Eigenmann Endgame Test (28/90 vs 24) and lost two on Win at Chess (171/196 vs 173). Of 44 changed moves, 14 gained credit and 12 lost credit. These results depend on the suites' answer keys and leave a tactics tradeoff possible.
+
+### Games against Meridian
+
+The [3 ms process CPU match](benchmarks/match-arc-3ms.pgn) used openings 2848–3087 of the [shuffled November book](#paired-matches), seed 629133. Both engines used one thread, a 16 MiB hash, zero move overhead, no book and the default native tables. Search history was cleared at the start of each game. The match workers used the same engine objects as the UCI executables. Their clock reads used `CLOCK_PROCESS_CPUTIME_ID` and both workers reproduced 12 UCI controls at 8,000 nodes before the match.
+
+`arc` scored **178 wins, 149 draws and 153 losses** (52.604%, paired SE 1.903 pp). The counts of 0, ½, 1, 1½ and 2 points per opening were 24, 46, 88, 45 and 37. The approximate 95% interval is **48.87–56.33%**. The two-sided sign-flip test over paired margins gives *p* = 0.190. All 480 games count, including the 22 draws at 300 plies. The match leaves the size and direction of the playing-strength difference uncertain.
+
+The per-search audit agreed with all 63,927 moves and aggregate PGN metrics. `arc` used 93.328 CPU seconds for 99,646,213 nodes (mean reported depth 5.621); `meridian` used 93.221 seconds for 100,880,453 nodes (5.550). Median times were 3.088 and 3.085 ms. Early stops and periodic time checks allow individual searches to finish either side of the target. In Syzygy replay neither engine worsened the outcome at three or four pieces. At five pieces `arc` worsened 8/1,408 outcomes and `meridian` 9/1,399. The optional five-piece tables were off.
+
+We then played a [supplementary 8,000-node match](benchmarks/match-arc-8000.pgn) on the next 240 openings, offsets 3088–3327. The workers and settings stayed the same apart from the limit. `arc` scored **165 wins, 168 draws and 147 losses** (51.875%, paired SE 1.857 pp; approximate 95% interval **48.23–55.52%**, two-sided sign-flip *p* = 0.341). Pair counts were 27, 42, 84, 60 and 27. All games count, including 18 draws at 300 plies. At five pieces `arc` worsened 6/1,713 outcomes and `meridian` 6/1,724. Neither dropped a result at three or four pieces.
+
+The 67,938 fixed-node searches used 249,503,819 nodes in 243.151 CPU seconds for `arc` and 249,447,350 in 237.824 seconds for `meridian`. The new search averaged slightly greater depth (6.756 vs 6.674) at a cost of about 2.2% more CPU time. Each player made 2,175 zero-node decisions. Different budgets and opening samples make the two match scores unsuitable for estimating a speed effect. We kept `arc` for the improved repetition proofs, favorable development results across limits and the absence of a clear regression in the two matches. The new puzzle sample tied, and neither match establishes a strength gain.
+
+To check that the match workers played the same moves as the UCI builds, we sampled 12 of the 240 fixed-node opening pairs with Python's `random.Random(20261228).sample(range(240), 12)`. We replayed both colors, keeping the hash and move histories between turns and clearing them between games. All **3,053 searches** matched on first move, nodes, depth and table hits. This check is separate from the legal replay and search accounting for every game.
+
+### Search cost
+
+The `quick` trial initialized continuation-history rows on their first update, stopped transposition probes at the first empty slot and reused root child positions. It preserved all 96 UCI search transcripts at 4,000 nodes and all 192 at 32,000 nodes, excluding timing fields. The geometric throughput ratios against `meridian` were 1.0245 and 1.0128 respectively. Over 64 games with ten consecutive searches per game at 4,096 nodes the ratio was 1.0083 overall (1.0395 cold, 1.0045 warm). This measures those implementation changes in isolation. Magic bitboards gave 0.9872× on 144 identical searches at 40,000 nodes. Alternate accumulator and continuation layouts were within 1.3% of `swift` on 144 searches at 24,000 nodes.
+
+Three more experiments preserved all 120 `swift` trees at 20,000 nodes on February development histories. Trying a legal hash move before generating quiescence moves gave 0.9994× throughput, deferring exchange evaluation until a capture reached the front of the ordering gave 1.0031×, and replacing `bit_floor` in sliding attacks with a leading-zero count and shift gave 0.9967×. The small differences on this CPU did not justify adding these changes.
+
+The full build changes the tree. At 9,000 nodes, `arc` averaged 6.885 reported plies on the 2,000 puzzles versus 6.826 for `meridian`; on 750 game histories it averaged 7.228 versus 7.159. Aggregate throughputs were 0.962 versus 0.938 million nodes per CPU second on puzzles, 0.869 versus 0.868 on histories, and 1.068 versus 1.082 in the timed games. These workloads gave different results, so there is no single speed multiplier for the new search.
+
+### Repetition proofs at the original limits
+
+The updated solver checks simple child wins before sorting the remaining branches. It reuses previously established draws and failed horizons, recording the defending move needed to reconstruct a longer mate. When reverse expansion runs out of its allowance, the solver can still rule out some repetitions in endings with one extra non-pawn per king. It records the possible piece squares for each king square on each side and expands these sets for up to three turns per side. Allowing passes and ignoring blockers can only enlarge those sets. If either side cannot reach a marked position even with these freedoms, the shortest line is safe through the completed reverse layers. The solver charges for the scan and expansion and uses the masks only after both sides finish.
+
+| Test | `meridian` | Updated solver |
+| --- | ---: | ---: |
+| Main requests completed (8,192 steps per root) | 16,559 / 16,560 | **16,560 / 16,560** |
+| Root proof steps, including failures | 846,393 | **726,655** |
+| Maximum work on one main root | 8,192 | **5,693** |
+| Returned lines / plies | 34,008 / 435,343 | **34,012 / 435,603** |
+| Steps for separate child scores | 585,275 | **413,700** |
+| Steps for separate child continuations | 986,485 | **815,291** |
+| Complete isolated children (4,096 steps per call) | 34,006 / 34,008 | **34,012 / 34,012** |
+| Supplemental clock and move restrictions | 457 / 461 | **458 / 461** |
+
+The new solver kept every existing score and move ranking. Root work fell by **14.15%**. This is a count of proof steps; the two runs took 3.74 and 3.72 process CPU seconds on the main suite. The most expensive isolated child used 3,955 steps. Both the score-only and complete line probes passed for every main child. The main suite includes the previously examined `unseen` set, now development data.
+
+The former failure `unseen-Qr-1-1-2` now proves four tied 65-ply mates in 5,549 steps. The supplemental `maze:Qr-win-34:e3e7:24` proves another 65-ply mate in 7,333 steps. Both agree with the complete [independent diagnostic results](#extended-proof-diagnostics), including every continuation move. The other three supplemental cases still exhaust the allowance. [These regression positions](tests/queen_rook.py) check that the engine falls back to ordinary search, including when the same diagram without its history has a known mate.
+
+The audit bound the rankings to earlier independent minimax and branch-by-branch repetition checks. It matched 282 changed root lines and 209 additional child lines to exact continuation certificates, checking the history, requested moves, requested rank count, score and move sequence. One certificate already existed. The other 490 required 5,503 continuation proofs and 1,393,555 minimax nodes. The full ledger is local at `runs/next/rise/arc/replay/audit.json`.
+
+The [replay benchmark](benchmarks/README.md#repetition-positions) provides every input and its expected ordered scores, including the diagnostic answers for unresolved positions. A separate one-node UCI pass matched all 34,470 lines and 460,635 plies of the 17,018 completed requests, including best moves and ponder replies. The other three requests exercised fallback at one node and depth three.
+
+### Five-piece game positions
+
+This supplementary test uses **unannotated** games in the February archive. We selected the first position with five pieces, at least two legal choices, no castling rights and a recorded next move. A separate python-chess replay checked 1,139,016 plies through those moves in all 10,230 qualifying games. After excluding duplicates, protected diagrams and earlier sources, 9,667 positions remained. A shuffle with seed 7224393 selected the first 1,500. Each followed a capture so a FEN sufficed for replay. The [dataset and scorer](benchmarks/README.md#five-piece-game-positions) include the original moves and **all** moves preserving the root outcome.
+
+Unrounded Syzygy data gave 506 wins, 388 draws and 606 losses from the side to move. We checked all 15,674 legal continuations one ply deep against the root result. A wrong choice could change a win in 297 positions and a draw in 293. The other 910 positions cannot distinguish first-move quality by this metric. The game moves worsened 39 outcomes. These players had different time controls and ratings.
+
+At 8,000 nodes with one thread, a fresh 8 MiB hash and the book off, the default builds disagreed 35 times. One change improved the outcome. In `f39800` (`8/8/8/2R2k2/8/KP3r2/8/8 b - - 0 60`), `arc` found **60…Ke6!**, the only draw. `meridian` played **60…Kf6?** and lost the draw. The difference is too small to infer a general endgame strength gain. Both missed the following defenses:
+
+| Game | Ending | Both played | Moves that hold the draw |
+| --- | --- | --- | --- |
+| `f18651` | Two pawns against one | `f3f2` | `f3e2`, `f3f4`, `g4g3` |
+| `f99547` | Bishop against rook and pawn | `c7d8` | `f3f2` |
+| `f50144` | Knight against two pawns | `e3e2` | `e3d2`, `e3d3`, `e3d4` |
+
+We reran just these three positions and `f39800` at 2,000, 8,000, 32,000, 128,000 and 512,000 nodes. At each of the three largest budgets both builds found drawing moves in all four. At 2,000 nodes both found a draw in `f18651` that they missed at 8,000. Even when the chosen move held, the evaluation could be pessimistic: `arc` still scored `f99547` at −273 cp at 512,000 nodes. This follow-up diagnoses the errors only.
+
+The existing optional five-piece tables covered 222 roots, including 190 rook-and-pawn versus rook endings. Of those 222, 171 had at least one move that would worsen the outcome. The extended engine preserved all 222 results with no search nodes. The default `arc` search also saved all 222 at this budget. Separate Syzygy checks verified 8,340 ranked moves from 500 generated roots with the five-piece build and 1,927 moves from 120 roots with the combined build. The twelve [rook-ending games](benchmarks/rook-endings.pgn) again finished in checkmate after 519 plies in total.
+
+### Rating mode and build checks
+
+The `arc` executable matched `meridian` for 1,440 seeded rating searches on 288 game histories and 110 more on 22 endings. The checks covered lines, scores, move choices, replies, node counts and all 43,575 candidate explanations. Separate mode-switch tests matched 480 default and 416 lightweight rating searches, including returning to rating play after mate and infinite analysis. Each comparison used the same compiler target on both sides.
+
+The native x86-64 executable (SHA-256 `549670ceaa022f0ed3d0e6a839e0f12238c04908e2aa8e9afc577859c6954c29`) and all 17 objects reproduced byte for byte in a separate Make build. Only `search.o`, `threebase.o` and `fourbase.o` differed from `meridian`. The AArch64 build under QEMU agreed on all 192 positions at 2,400 nodes, including evaluations, principal variations, scores, depths, node counts and first moves. Browser checks covered the default, lightweight and five-piece builds.
+
+All four variants, including the combined five-piece and Fathom build, passed launch and parallel search checks. The combined build passed eight table reloads with 136 rating and 126 analysis searches. The five-piece C++ tests passed under AddressSanitizer and UndefinedBehaviorSanitizer. `tests/differential.py` checked 1,200 positions against python-chess as well as UCI restrictions, interrupted searches, score bounds and pondering.
 
 ## Direct comparison with the original engine
 
-`meridian` is installed as `./parallax` (SHA-256 `1acbdabf22ec51bed31834e0f0e3a183db05c9327ad62b1937a4da2568ae710a`). We compared its UCI output with saved answers from `base` (`fb370c9a2640bab49c419b0a92e92cc3049c57a1a138a05c23bb393882b32260`). The strict development split below excludes five of the original 2,000 hard puzzles. Both engines used one thread, 8 MiB of hash cleared between puzzles and a 12,000-node limit.
+The sections below document the earlier release, `meridian` (SHA-256 `1acbdabf22ec51bed31834e0f0e3a183db05c9327ad62b1937a4da2568ae710a`). We compared its UCI output with saved answers from `base` (`fb370c9a2640bab49c419b0a92e92cc3049c57a1a138a05c23bb393882b32260`). The strict development split below excludes five of the original 2,000 hard puzzles. Both engines used one thread, 8 MiB of hash cleared between puzzles and a 12,000-node limit.
 
 | Puzzle rating | Positions | `base` solved | `meridian` solved | Gained | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: |

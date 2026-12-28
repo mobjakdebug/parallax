@@ -114,7 +114,9 @@ public:
         for (const auto& entry : buckets[key & mask].slots) {
             Bits stored;
             Bits data = entry.read(stored);
-            if (!data || stored != key) continue;
+            // Stores fill the first free slot and never create holes.
+            if (!data) break;
+            if (stored != key) continue;
             Hit h;
             h.move.raw = data & 0x7fff;
             h.forced = data & 0x8000;

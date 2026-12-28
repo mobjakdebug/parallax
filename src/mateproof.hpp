@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <span>
 #include <unordered_map>
 #include <unordered_set>
@@ -180,8 +181,59 @@ class MateProof {
         auto it = risk.affected.find(p.repetitionKey());
         return it != risk.affected.end() && it->second > 0 && it->second <= d;
     }
+    // Project the marked diagrams onto each side's (king, piece) pair.
+    // With one non-pawn per king, every reversible move changes exactly
+    // one square of one pair. Grow the projections backwards, ignoring
+    // blockers and allowing passes. If either side cannot reach its set
+    // even under these relaxed rules, no marked diagram can be reached.
+    struct Frontier {
+        static constexpr int Turns = 3;
+        // For each king square, the possible squares of the other piece.
+        Bits pieces[2][Turns+1][64]{};
+
+        bool reachable(const Position& p, Color side, int plies) const {
+            int turns = (plies + int(side == p.turn))/2;
+            return pieces[side][turns][p.king(side)] & p.nonPawns(side);
+        }
+        bool expand(Color side, Type t, ProofBudget& work) {
+            for (int n = 1; n <= Turns; ++n) {
+                const auto& before = pieces[side][n-1];
+                for (int k = 0; k < 64; ++k) {
+                    if (k%32 == 0 && !work.visit()) return false;
+                    Bits squares = before[k];
+                    for (Bits b = geo.king[k]; b;) squares |= before[pop(b)];
+                    for (Bits b = before[k]; b && squares != ~Bits(0);)
+                        squares |= attacks(t,pop(b),0,side);
+                    pieces[side][n][k] = squares;
+                }
+            }
+            return true;
+        }
+    };
+    std::unique_ptr<Frontier> frontier;
+    void freezeFrontier(const Position& p) {
+        if (risk.left || !risk.depth || frontier || !p.nonPawns(White) || !p.nonPawns(Black)) return;
+        auto next = std::make_unique<Frontier>();
+        int scanned = 0;
+        for (auto [key,d] : risk.affected) {
+            if (scanned++ % 32 == 0 && !work.visit()) return;
+            if (d <= 0) continue;
+            const auto target = Position::fromSmallKey(key);
+            for (Color side : {White,Black}) next->pieces[side][0][target.king(side)] |= target.nonPawns(side);
+        }
+        for (Color side : {White,Black})
+            if (!next->expand(side,type(p.board[first(p.nonPawns(side))]),work)) return;
+        frontier = std::move(next);
+    }
     bool covered(const Position& p, int d) const {
-        return d <= risk.depth && p.halfmove+d <= risk.ceiling && !marked(p,d);
+        if (p.halfmove+d > risk.ceiling) return false;
+        if (d <= risk.depth) return !marked(p,d);
+        // A shortest strategy reaches a completed layer in at most this
+        // many plies, possibly sooner after a defensive error. A reset
+        // already puts the claims out of reach. Never use partial masks.
+        const int plies = d-risk.depth;
+        return frontier && p.halfmove && plies <= 2*Frontier::Turns &&
+               (!frontier->reachable(p,White,plies) || !frontier->reachable(p,Black,plies));
     }
     bool reverseStep() {
         if (!risk.left || !work.visit()) return false;
@@ -440,6 +492,7 @@ class MateProof {
         if (!work.visit()) return Stopped;
         if (!needsProof(p,winning,earliest)) return earliest;
         advance(p,earliest);
+        freezeFrontier(p);
         if (!work.left) return Stopped;
         if (covered(p,earliest)) return earliest;
 
@@ -476,21 +529,37 @@ class MateProof {
                 continue;
             }
             if (!winning && d+1 == earliest && !longest) longest = m;
-            if (work.steps >= 48) {
-                int known = TooLong;
-                if (covered(q,d) || !needsProof(q,!winning,d)) known = d;
-                else if (auto it = saved.find(identity(q,limit-1)); it != saved.end()) {
-                    const int distance = it->second.distance;
-                    if (distance >= 0 && distance < limit) known = distance;
+            // Discharge easy branches before sorting, even while the reverse
+            // search is still dormant. The direct table bound takes precedence:
+            // a reset makes every earlier repetition claim unreachable.
+            int known = TooLong;
+            if (covered(q,d) || !needsProof(q,!winning,d)) known = d;
+            else if (auto it = saved.find(identity(q,limit-1)); it != saved.end()) {
+                const Record& child = it->second;
+                if (q.halfmove >= child.drawAt) {
+                    if (!winning) return drawn();
+                    continue;
                 }
-                if (known >= 0) {
-                    if (!winning) {
-                        upper = std::max(upper,known+1);
+                if (child.failed >= limit-1) {
+                    // A refuted horizon still admits a longer mate. Preserve
+                    // the defender's witness for the next iteration's PV.
+                    if (winning) {
+                        allDraw = false;
                         continue;
                     }
-                    record.move = m;
-                    return record.distance = known+1;
+                    record.failed = limit;
+                    record.resist = m;
+                    return TooLong;
                 }
+                if (child.distance >= 0 && child.distance < limit) known = child.distance;
+            }
+            if (known >= 0) {
+                if (!winning) {
+                    upper = std::max(upper,known+1);
+                    continue;
+                }
+                record.move = m;
+                return record.distance = known+1;
             }
             const int rank = winning ? d : -d;
             int j = n++;
