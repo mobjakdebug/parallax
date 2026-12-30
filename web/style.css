@@ -112,13 +112,13 @@ h2>i[data-icon]{color:var(--accent);width:20px;height:20px}
 .toggle input:focus-visible+span,#colors input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
 .rating{align-items:baseline;margin:17px 0 9px;line-height:1.05}
 output{font-size:38px;line-height:1.15;font-weight:650;letter-spacing:-1.6px}
-.rating small{font-size:15px;color:var(--faint);margin-left:2px}
+.rating small{font-size:14px;color:var(--faint);margin-left:6px}
 #level-name,#advantage{color:var(--accent);font-weight:550;font-size:13px}
-input[type=range]{appearance:none;margin:0;width:100%;height:18px;border:none;display:block;--progress:45.83%;background:linear-gradient(to right,var(--accent) var(--progress),#3b4243 var(--progress)) no-repeat center / 100% 5px;border-radius:10px}
+input[type=range]{appearance:none;margin:0;width:100%;height:18px;border:none;display:block;--progress:0%;background:linear-gradient(to right,var(--accent) var(--progress),#3b4243 var(--progress)) no-repeat center / 100% 5px;border-radius:10px}
 input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;background:var(--accent);border:2px solid #192019;border-radius:50%;box-shadow:0 0 0 1px var(--accent)}
 input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--accent);border:2px solid #192019;border-radius:50%;box-shadow:0 0 0 1px var(--accent)}
-input[type=range]:disabled{opacity:.4;cursor:default}
 .ticks{color:var(--faint);font-size:12px;font-weight:500;margin-top:4px}
+input[type=range]+.ticks span:last-child{color:var(--secondary)}
 select{background:#2c3233;border:1px solid #3a4141;border-radius:7px;font-size:13px;font-weight:550;padding:5px 8px}
 .balance{height:9px;margin:14px 0 8px;position:relative;background:#0e1011;border-radius:6px;overflow:hidden}
 .balance>span{display:block;background:#ecf0e4;height:100%;width:50%;transition:width .4s}
@@ -247,7 +247,7 @@ textarea{display:block;background:#101314;border:1px solid var(--border);border-
   .avatar{width:32px;height:32px;border-radius:8px}.avatar img{width:24px}.player strong{font-size:14px}.player small{font-size:12px}
   #game-tools{right:2px;bottom:0}.captures .piece{width:17px;height:17px;margin-left:-7px}
   aside{display:flex;gap:10px;margin:14px 5px 0}.status{order:-1;padding:0 6px}.panel{border-radius:12px}
-  #settings,#analysis-settings{position:relative}output{font-size:29px}.rating small{font-size:14px}.rating{margin:8px 0 4px}
+  #settings,#analysis-settings{position:relative}output{font-size:29px}.rating{margin:8px 0 4px}
   #study h3{font-size:20px;margin-top:12px}#study-choices{margin-top:12px}#study-choices button{padding:6px 0}#study-choices svg{max-width:43px}
   h2{font-size:15px}#candidates{margin:10px -8px;min-height:120px}.candidate{padding-block:5px}#detail{padding-top:12px}
   #board{border-radius:5px}.metric span{font-size:12px}.player-text{gap:5px}

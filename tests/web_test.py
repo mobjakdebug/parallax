@@ -68,11 +68,34 @@ def test(browser, url, screenshots, lite=False, five=False):
     find('#undo').click()
     expect(find('#moves button')).to_have_count(0)
     find('#flip').click()
-    find('#level').focus()
-    page.keyboard.press('End')
-    expect(find('#elo')).to_have_text('2800')
+    level = find('#level')
+    level.press('End')
+    expect(find('#elo')).to_have_text('3200')
+    expect(find('#unit')).to_contain_text('unverified')
+    expect(find('#max')).to_be_checked()
+    expect(find('#top')).to_contain_text('Full power')
+    expect(find('.line')).to_have_count(4)
+    # The full-power stop is separate from the saved human rating.
+    page.reload()
+    expect(level).to_have_value('3200')
+    expect(find('.line')).to_have_count(4)
     find('#settings .toggle').click()
-    expect(find('#level')).to_be_disabled()
+    expect(level).to_have_value('1500')
+    expect(find('.pct')).to_have_count(4)
+    # Pointer positions in the gap snap to a supported setting. The arrow
+    # keys must also cross the gap without getting stuck at either end.
+    level.click(position={'x': level.bounding_box()['width'] * .88, 'y': 9})
+    expect(level).to_have_value('2800')
+    expect(find('.pct')).to_have_count(4)
+    level.press('ArrowRight')
+    expect(level).to_have_value('3200')
+    expect(find('#max')).to_be_checked()
+    level.press('ArrowLeft')
+    expect(find('#elo')).to_have_text('2800')
+    expect(find('#max')).not_to_be_checked()
+    expect(find('.pct')).to_have_count(4)
+    find('#settings .toggle').click()
+    expect(level).to_have_value('3200')
     expect(find('.line')).to_have_count(4)
     find('#analyze').click()
     expect(find('#analysis-settings')).to_be_visible()
@@ -196,9 +219,10 @@ def test(browser, url, screenshots, lite=False, five=False):
     expect(find('#candidates')).to_contain_text('White wins')
     find('#again').click()
     find('#colors label').last.click()
+    expect(find('#new-level')).to_have_value('3200')
     find('#start-game .toggle').click()
-    find('#new-level').focus()
-    page.keyboard.press('Home')
+    expect(find('#new-elo')).to_have_text('2800')
+    find('#new-level').press('Home')
     find('#start-game [type=submit]').click()
     expect(find('#moves button')).to_have_count(1)
     expect(find('#elo')).to_have_text('400')
@@ -207,11 +231,29 @@ def test(browser, url, screenshots, lite=False, five=False):
     expect(candidates).to_have_count(4)
     if screenshots:
         page.screenshot(path=screenshots / 'mobile.png', full_page=True)
+    # Start as Black and inspect an actual engine move, not the shorter
+    # four-line preview shown on the player's turn.
+    find('#new').click()
+    find('#new-level').press('End')
+    expect(find('#new-max')).to_be_checked()
+    expect(find('#new-elo')).to_have_text('3200')
+    expect(find('#new-level-info')).to_contain_text('unverified')
+    with page.expect_response(lambda r: r.url.endswith('/api/position') and r.request.post_data_json.get('ms')) as reply:
+        find('#start-game [type=submit]').click()
+    data = reply.value.request.post_data_json
+    assert data['elo'] is None and data['ms'] == 1000 and not data['analyse'], data
+    assert not reply.value.json()['search']['choices']
+    expect(find('#moves button')).to_have_count(1)
+    expect(find('#status')).to_contain_text('Your turn')
+    expect(find('#elo')).to_have_text('3200')
     for width, height in [(320, 640), (390, 844), (768, 1024), (980, 720), (1440, 900)]:
         page.set_viewport_size({'width': width, 'height': height})
         assert page.evaluate('document.body.scrollWidth <= innerWidth')
         rect = find('#board').bounding_box()
         assert abs(rect['width']-rect['height']) < 1, rect
+    find('#settings .toggle').click()
+    expect(level).to_have_value('400')
+    expect(find('.pct')).to_have_count(4)
     assert not errors, errors
     page.close()
 

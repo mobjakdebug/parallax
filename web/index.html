@@ -58,11 +58,11 @@
           <label class="toggle"><input id="max" type="checkbox" role="switch"><span></span>Full power</label>
         </div>
         <div class="row rating">
-          <div><output id="elo" for="level">1500</output><small id="unit"> Elo</small></div>
+          <div><output id="elo" for="level">1500</output><small id="unit">Elo</small></div>
           <span id="level-name"></span>
         </div>
-        <input id="level" type="range" min="400" max="2800" step="25" value="1500" aria-label="Target rating">
-        <div class="row ticks"><span>400</span><span>1600</span><span>2800</span></div>
+        <input id="level" type="range" min="400" max="3200" step="25" value="1500" aria-label="Playing strength" aria-describedby="level-range">
+        <div class="row ticks" id="level-range"><span>400–2800 · Human style</span><span>3200 target</span></div>
       </section>
       <section class="panel" id="analysis-settings" hidden>
         <div class="row">
@@ -131,11 +131,11 @@
         <label><input type="radio" name="side" value="random"><span>Random</span></label>
         <label><input type="radio" name="side" value="b"><span>Black</span></label>
       </div></fieldset>
-      <div class="row"><label for="new-level">Target rating · <b id="new-elo"></b></label>
+      <div class="row"><label for="new-level">Strength · <b id="new-elo"></b></label>
         <label class="toggle"><input id="new-max" type="checkbox" role="switch"><span></span>Full power</label></div>
-      <input id="new-level" type="range" min="400" max="2800" step="25" value="1500">
-      <div class="row ticks"><span>400</span><span>1600</span><span>2800</span></div>
-      <p>Ratings approximate Lichess play. Full power uses unrestricted search with a one-second move budget.</p>
+      <input id="new-level" type="range" min="400" max="3200" step="25" value="1500" aria-describedby="new-level-info">
+      <div class="row ticks"><span>400–2800 · Human style</span><span>3200 target</span></div>
+      <p id="new-level-info">Human ratings approximate Lichess play. Full power gives the engine one second per move. The 3200 Elo target is unverified.</p>
       <button class="primary wide" type="submit">Start game<i data-icon="play"></i></button>
     </form>
   </dialog>

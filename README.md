@@ -28,6 +28,8 @@ python3 web/server.py
 
 **[Open the board](http://127.0.0.1:8765)** and choose **New game** to play or **Position** to load a FEN or PGN. For a UCI GUI, select the `parallax` executable in the project root.
 
+For the strongest opponent, move the slider all the way to **3200 target** or turn on **Full power**. Both select unrestricted search with one second per move. The [3200 Elo target remains unverified](#benchmarks). Choose **400–2800** for human-style play.
+
 For a faster first build, use `make -j2 FOUR=0` to skip generating the embedded tables. [Build options and platform notes →](docs/GUIDE.md#build-and-play)
 
 ## One position, two questions
@@ -46,7 +48,7 @@ In the [Evans Gambit](http://127.0.0.1:8765/?example=evans), White has given up 
 
 <p align="center"><img src="docs/forecast.png" width="356" alt="Move forecast at 1500: Nc3 19.8%, d5 18.5%, Bb2 13.1%, Qb3 6.9%. The best reply to Nc3 is Nge7."></p>
 
-The percentages estimate move choices at the selected rating. **Visibility** estimates the chance of spotting a near-best reply. Here, after **9.Nc3**, the model gives Black a 97.5% chance of finding such a reply in three independent looks. The rating slider spans 400–2800 and approximates Lichess play. [How the model works →](docs/GUIDE.md#reading-a-move-forecast)
+The percentages estimate move choices at the selected rating. **Visibility** estimates the chance of spotting a near-best reply. Here, after **9.Nc3**, the model gives Black a 97.5% chance of finding such a reply in three independent looks. The human model approximates Lichess play. [How the model works →](docs/GUIDE.md#reading-a-move-forecast)
 
 </details>
 

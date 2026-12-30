@@ -41,10 +41,12 @@ All four builds include two neural networks. For a smaller executable, `make FOU
 
 ## Web board
 
-1. Select **New game**, choose White, Black or random, then choose a target rating or **Full power**. The latter uses a one-second move budget. Drag a piece or select its source and destination. A promotion opens a four-piece chooser.
+1. Select **New game**, choose White, Black or random, then set the playing strength. Drag a piece or select its source and destination. A promotion opens a four-piece chooser.
 2. In rating mode, **Move forecast** shows how often the model expects each move. Select one to inspect the reply. **Independent looks** allows the same reply to be considered more than once. **Distinct replies** samples without replacement. The number of looks changes the explanation only.
 3. Open **Analyze** to search for 250 ms, 1 s, 3 s or 5 s. Select a candidate and **Explore line**. Use the arrows for individual moves or drag the slider to jump through a longer line. The preview holds the selected line steady even if the search finds a new favorite. Press **Esc** to return to your position. The board reports evaluations from White's perspective.
 4. Use **Position** to import a FEN or a single PGN game, or to copy your current FEN or PGN. The importer follows the main line and skips comments and variations. Paste a PGN when repetition history matters. The browser stores the game locally when storage is available.
+
+In **Play** and **New game**, the slider offers human-style ratings from **400 to 2800** in steps of 25. The next step, **3200 target**, switches on **Full power**. This gives the engine one second per move with no rating limit. [3200 Elo remains an unverified goal](../README.md#benchmarks). Turn the switch off to restore your previous human rating, or move the slider left to choose another one.
 
 | Key | Action |
 | --- | --- |

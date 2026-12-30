@@ -24,6 +24,7 @@ const opposite = side => side === 'w' ? 'b' : 'w';
 const sideName = side => side === 'w' ? 'White' : 'Black';
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
 const historyKey = 'parallax.game.1';
+const humanLimit = 2800;
 const initial = () => ({ fen: '', moves: [], san: [], captures: [], cursor: 0, side: 'w', view: 'w',
                          analysis: false, elo: 1500, max: false, seed: seed() });
 // Example URLs select a built-in position. The entire tab, including any
@@ -66,7 +67,7 @@ function restore() {
         !Number.isInteger(g.seed) || g.seed < 0 || g.seed > 2147483647 ||
         typeof g.analysis !== 'boolean' || typeof g.max !== 'boolean' ||
         !Number.isInteger(g.cursor) || g.cursor < 0 || g.cursor > g.moves.length || !['w','b'].includes(g.side) ||
-        !['w','b'].includes(g.view) || !Number.isInteger(g.elo) || g.elo < 400 || g.elo > 2800 ||
+        !['w','b'].includes(g.view) || !Number.isInteger(g.elo) || g.elo < 400 || g.elo > humanLimit ||
         !g.san.every(m => typeof m === 'string' && /^[a-zA-Z0-9+#=\-]+$/.test(m)) ||
         !g.captures.every(c => typeof c === 'string' && /^[prnbqPRNBQ]?$/.test(c))) return;
     game = {...initial(), ...g};
@@ -328,18 +329,50 @@ function renderSettings() {
   $('analysis-settings').hidden = !game.analysis || guessing();
   $('history').hidden = !!study && !game.moves.length;
   renderStudy();
-  $('max').checked = game.max;
-  $('level').value = game.elo;
-  $('level').disabled = game.max;
-  displayRating();
+  strength.set(game);
 }
 
-function displayRating() {
-  const n = Number($('level').value);
-  $('elo').textContent = game.max ? 'Max' : n;
-  $('unit').hidden = game.max;
-  $('level-name').textContent = game.max ? '1 s per move' : n < 900 ? 'Beginner' : n < 1300 ? 'Developing' : n < 1700 ? 'Intermediate' : n < 2100 ? 'Advanced' : n < 2400 ? 'Expert' : 'Master';
-  $('level').style.setProperty('--progress', `${100*(n-400)/2400}%`);
+// The last stop selects unrestricted search. Keep the previous human rating
+// for the switch and saved games; the target must never become UCI_Elo.
+function strengthControl(prefix, onChange) {
+  const level = $(prefix+'level'), power = $(prefix+'max'), output = $(prefix+'elo');
+  const target = Number(level.max), min = Number(level.min);
+  let rating;
+  function display(value) {
+    const max = value >= (humanLimit + target) / 2;
+    const n = max ? target : Math.min(value, humanLimit);
+    level.value = n;
+    power.checked = max;
+    level.style.setProperty('--progress', `${100*(n-min)/(target-min)}%`);
+    level.setAttribute('aria-valuetext', max ? `Full power, ${target} Elo target, unverified` : `${n} Elo, human style`);
+    output.textContent = n;
+    if (!prefix) {
+      $('unit').textContent = max ? 'target · unverified' : 'Elo';
+      $('level-name').textContent = max ? '1 s/move' : n < 900 ? 'Beginner' : n < 1300 ? 'Developing' : n < 1700 ? 'Intermediate' : n < 2100 ? 'Advanced' : n < 2400 ? 'Expert' : 'Master';
+    }
+  }
+  function set({elo, max}) {
+    rating = elo;
+    display(max ? target : rating);
+  }
+  const read = () => ({elo:rating, max:power.checked});
+  function commit(value) {
+    display(value);
+    if (!power.checked) rating = level.valueAsNumber;
+    onChange?.(read());
+  }
+  level.oninput = () => display(level.valueAsNumber);
+  level.onchange = () => commit(level.valueAsNumber);
+  // Arrow keys cross the gap in one step in either direction.
+  level.onkeydown = e => {
+    if ((level.valueAsNumber === humanLimit && ['ArrowRight','ArrowUp'].includes(e.key)) ||
+        (power.checked && ['ArrowLeft','ArrowDown'].includes(e.key))) {
+      e.preventDefault();
+      commit(power.checked ? humanLimit : target);
+    }
+  };
+  power.onchange = () => commit(power.checked ? target : rating);
+  return {set, read};
 }
 
 function moveIndex(index) {
@@ -534,17 +567,8 @@ function startOver() {
 
 function openGame() {
   $('start-game').elements.side.value = game.side;
-  $('new-level').value = game.elo;
-  $('new-max').checked = game.max;
-  updateGameSettings();
+  newStrength.set(game);
   $('new-dialog').showModal();
-}
-
-function updateGameSettings() {
-  const level = $('new-level');
-  level.disabled = $('new-max').checked;
-  $('new-elo').textContent = level.disabled ? 'Max' : level.value;
-  level.style.setProperty('--progress',`${(level.value-400)/24}%`);
 }
 
 function pgn() {
@@ -694,12 +718,13 @@ $('undo').onclick = () => {
   for (const field of ['moves','san','captures']) game[field].length = game.cursor;
   refresh();
 };
-$('level').oninput = displayRating;
 // A change to the search settings leaves all legal moves intact. Keep the
 // board playable while the new analysis starts, including during a drag.
 function restartSearch() { refresh(loading ? null : state); }
-$('level').onchange = () => { game.elo = Number($('level').value); restartSearch(); };
-$('max').onchange = () => { game.max = $('max').checked; restartSearch(); };
+const strength = strengthControl('', settings => {
+  Object.assign(game, settings);
+  restartSearch();
+});
 $('time').onchange = restartSearch;
 $('analyze').onclick = () => { if (!game.analysis) { game.analysis = true; restartSearch(); } };
 $('play').onclick = () => {
@@ -720,12 +745,12 @@ $('solution').onclick = () => {
   game.cursor = 0;
   refresh();
 };
-$('new-level').oninput = $('new-max').onchange = updateGameSettings;
+const newStrength = strengthControl('new-');
 $('start-game').onsubmit = e => {
   e.preventDefault();
   let side = e.target.elements.side.value;
   if (side === 'random') side = seed()%2 ? 'w' : 'b';
-  game = {...initial(), side, view:side, elo:Number($('new-level').value), max:$('new-max').checked};
+  game = {...initial(), side, view:side, ...newStrength.read()};
   $('new-dialog').close();
   refresh();
 };
