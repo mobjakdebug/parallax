@@ -51,7 +51,8 @@ int linear(const Position& p) {
     return p.turn == White ? score : -score;
 }
 
-int evaluate(const Position& p, const net::Accumulator* acc) {
+template<class Value>
+static int evaluateWith(const Position& p, Value valueOfPosition) {
     if (kpk::applies(p)) return kpk::score(p);
     if (p.population == 4 && p.wrongBishopDraw()) return 0;
     if (!p.byType[Pawn] && p.insufficient()) return 0;
@@ -60,8 +61,18 @@ int evaluate(const Position& p, const net::Accumulator* acc) {
         if (matingMaterial(p)) return conversion(p,strong);
         if (!p.byType[Pawn]) return count(p.byType[Knight]) >= 3 ? conversion(p,strong) : 0;
     }
-    int score = acc ? acc->score(p) : linear(p);
+    int score = valueOfPosition();
     if (p.halfmove > 70) score = score * std::max(0, 110 - p.halfmove) / 40;
     return std::clamp(score, -20000, 20000);
 }
+
+int evaluate(const Position& p, const net::Accumulator* acc) {
+    return evaluateWith(p,[&] { return acc ? acc->score(p) : linear(p); });
+}
+
+#ifndef PARALLAX_NO_PLAYNET
+int evaluate(const Position& p, const playnet::Accumulator& acc) {
+    return evaluateWith(p,[&] { return acc.score(p); });
+}
+#endif
 } // namespace parallax

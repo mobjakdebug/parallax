@@ -9,12 +9,20 @@ FOUR ?= $(if $(filter Linux Darwin FreeBSD,$(shell uname -s)),1,0)
 # Optional KR+X vs KR tables use the four-piece image for capture exits.
 FIVE ?= 0
 NETWORK ?= src/network.inc
+# Training checkpoints keep the original evaluator for both search modes.
+PLAYNET ?= $(if $(filter 1,$(WIDE)),0,$(if $(filter src/network.inc,$(NETWORK)),1,0))
 INTENT ?= src/intent.inc
 CPPFLAGS += -Isrc
 CXXFLAGS ?= -O3 -DNDEBUG
 CXXFLAGS += -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -pthread $(ARCH)
 LDLIBS += -pthread
 CORE = $(addprefix $(BUILD)/,board.o book.o evaluate.o network.o kpk.o matebase.o pawnmate.o threebase.o pawnbase.o notice.o intent.o perception.o choice.o search.o)
+
+ifeq ($(PLAYNET),1)
+CORE += $(BUILD)/playnet.o
+else
+CPPFLAGS += -DPARALLAX_NO_PLAYNET
+endif
 
 ifeq ($(WIDE),1)
 CPPFLAGS += -DPARALLAX_WIDE
@@ -136,6 +144,9 @@ $(BUILD)/engine_test: tests/engine_test.cpp $(CORE)
 $(BUILD)/network_test: tests/network_test.cpp $(BUILD)/network.o $(BUILD)/board.o
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -DPARALLAX_NETWORK='"$(abspath $(NETWORK))"' $^ $(LDFLAGS) $(LDLIBS) -o $@
 
+$(BUILD)/playnet_test: tests/playnet_test.cpp $(BUILD)/playnet.o $(BUILD)/board.o
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ $(LDFLAGS) $(LDLIBS) -o $@
+
 $(BUILD)/minors: tests/minors.cpp $(BUILD)/board.o $(BUILD)/retro-matebase.o
 	$(CXX) $(CPPFLAGS) $(FATHOM_CPPFLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -lfathom $(LDLIBS) -o $@
 
@@ -199,8 +210,11 @@ $(BUILD)/selfplay: training/selfplay.cpp training/corpus.hpp $(CORE)
 
 tools: $(addprefix $(BUILD)/,pack analysis order positions starts book linear network notice intent choice predict selfplay)
 
-network-test: $(BUILD)/network_test
+network-test: $(BUILD)/network_test $(if $(filter 1,$(PLAYNET)),$(BUILD)/playnet_test)
 	$(BUILD)/network_test
+ifeq ($(PLAYNET),1)
+	$(BUILD)/playnet_test
+endif
 
 # The 256-channel arithmetic fixture is deliberately isolated from the
 # production checkpoint. Never link these synthetic weights into the engine.

@@ -136,7 +136,6 @@ struct History {
 
 struct Frame {
     Position pos;
-    net::Accumulator acc;
     bool valid = false;
     Move incoming{};
     Bits checks = 0;
@@ -297,6 +296,12 @@ class Worker {
     Options opts;
     int id;
     Frame stack[MaxPly + 2];
+    // A worker uses exactly one network for its entire lifetime. Keep the
+    // large rows away from the frequently accessed position and PV fields.
+    net::Accumulator compact[MaxPly + 2];
+#ifndef PARALLAX_NO_PLAYNET
+    std::unique_ptr<playnet::Accumulator[]> full;
+#endif
     std::uint64_t nodes = 0, pending = 0;
     int selective = 0, currentDepth = 0;
     bool abort = false;
@@ -355,30 +360,31 @@ class Worker {
         if (m.flag() || !m || child.pos.halfmove >= 70 || child.pos.rights != parent.pos.rights)
             tt.prefetch(tableKey(child.pos));
 #endif
-#ifdef EARLY_NET
-        if (opts.neural && parent.valid && m && type(parent.pos.board[m.from()]) != King) {
-            child.acc.update(parent.acc,parent.pos,m,child.pos);
-            child.valid = true;
-        }
-#endif
         child.checks = m && !safe ? child.pos.checkers() : 0;
     }
     // Lazy refresh: TT cutoffs and many pruned moves avoid all network work.
-    const net::Accumulator* accumulator(int ply) {
-        if (!opts.neural) return nullptr;
+    template<class Accumulator>
+    const Accumulator& accumulator(int ply, Accumulator* rows) {
         auto& f = stack[ply];
         // The neural root is initialized by the constructor. Make the
         // recursion boundary explicit even under profile-guided inlining.
         assert(ply || f.valid);
         if (ply && !f.valid) {
-            auto prev = accumulator(ply-1);
-            if (f.incoming) f.acc.update(*prev, stack[ply-1].pos, f.incoming, f.pos);
-            else f.acc = *prev;
+            const auto& prev = accumulator(ply-1,rows);
+            // A null move only exchanges which side reads the first output.
+            if (!f.incoming) return prev;
+            rows[ply].update(prev, stack[ply-1].pos, f.incoming, f.pos);
             f.valid = true;
         }
-        return &f.acc;
+        return rows[ply];
     }
-    int rawEval(int ply) { return evaluate(stack[ply].pos, accumulator(ply)); }
+    int rawEval(int ply) {
+        const auto& p = stack[ply].pos;
+#ifndef PARALLAX_NO_PLAYNET
+        if (full) return evaluate(p, accumulator(ply,full.get()));
+#endif
+        return evaluate(p, opts.neural ? &accumulator(ply,compact) : nullptr);
+    }
     template<class Probe>
     std::optional<int> exactMate(int ply, bool pv, Probe probe) {
         auto& ss = stack[ply];
@@ -937,7 +943,16 @@ public:
         stack[0].sincePass = int(game.keys.size())-1;
         stack[0].incoming = game.last;
         if (game.last) stack[0].previous = indexOf(game.pos, Move(game.last.to(), game.last.to()));
-        if (opts.neural) { stack[0].acc.init(game.pos); stack[0].valid = true; }
+        if (opts.neural) {
+#ifndef PARALLAX_NO_PLAYNET
+            if (!ratingSearch(opts,limits)) {
+                full = std::make_unique_for_overwrite<playnet::Accumulator[]>(MaxPly+2);
+                full[0].init(game.pos);
+            } else
+#endif
+                compact[0].init(game.pos);
+            stack[0].valid = true;
+        }
         roots.reserve(moves.size());
         for (Move m : moves) roots.push_back(Root{m, -Infinity, 0, {m}});
         // Even an immediate stop must have a useful legal fallback. Check

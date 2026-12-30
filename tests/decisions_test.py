@@ -53,6 +53,11 @@ class Decisions(unittest.TestCase):
             self.assertEqual(board.piece_at(chess.A8), chess.Piece(chess.KNIGHT, chess.WHITE))
             with self.assertRaises(ValueError):
                 list(decisions.games(path, {'f1': {'ply': '10'}}))
+            with self.assertRaises(ValueError):
+                list(decisions.games(path, {'f3': {'ply': '2'}}))
+            path.write_bytes(struct.pack('=4HhH', 1800, 1900, 300, 9, 0, 1) + record[12:])
+            with self.assertRaisesRegex(ValueError, 'unannotated'):
+                list(decisions.games(path, {'m1': {'ply': '9'}}, prefix='m', unannotated=True))
 
     def test_position_history(self):
         moves = 'g1f3 g8f6 f3g1 f6g8'

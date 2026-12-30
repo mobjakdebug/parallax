@@ -35,7 +35,10 @@ def adjudication(board, header, index, ply_limit=None):
     if limit is not None and (board.ply() > limit or reason == 'ply limit' and board.ply() != limit):
         raise ValueError(f'game {index}: ply {board.ply()} inconsistent with limit {limit}')
     if reason == 'time forfeit':
-        expected = '0-1' if board.turn else '1-0'
+        if board.is_game_over() or board.is_repetition(3) or board.halfmove_clock >= 100:
+            raise ValueError(f'game {index}: clock running after game ended')
+        expected = ('1/2-1/2' if board.has_insufficient_material(not board.turn) else
+                    '0-1' if board.turn else '1-0')
     else:
         if board.is_checkmate():
             actual = 'checkmate'

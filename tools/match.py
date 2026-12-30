@@ -105,7 +105,10 @@ def play(engines, a_white, board, index, limit, max_plies, save, clock, incremen
     winner = None
     if flag is not None:
         reason = 'time forfeit'
-        winner = not flag
+        # A side that cannot possibly mate (e.g. a bare king) only draws
+        # when its opponent flags. A tablebase draw alone is insufficient.
+        if not board.has_insufficient_material(not flag):
+            winner = not flag
     elif outcome:
         reason = outcome.termination.name
         winner = outcome.winner
@@ -148,7 +151,8 @@ def main(args):
     boards = [board_from_line(line) for line in lines if line.strip() and not line.startswith('#')]
     if args.pairs < 1 or args.pairs > len(boards):
         raise SystemExit(f"choose 1 to {len(boards)} pairs")
-    random.Random(args.seed).shuffle(boards)
+    if not args.ordered:
+        random.Random(args.seed).shuffle(boards)
     if args.start < 0 or args.start+args.pairs > len(boards):
         raise SystemExit('opening range outside suite')
     if ((args.b_nodes is not None and args.nodes is None) or
@@ -204,9 +208,11 @@ if __name__ == "__main__":
     p.add_argument("--b-options", type=json.loads, default={})
     p.add_argument("--pairs", type=int, default=8)
     p.add_argument("--openings", type=Path, help="one SAN mainline per row")
-    p.add_argument("--start", type=int, default=0, help="first shuffled opening index")
+    p.add_argument("--start", type=int, default=0, help="first opening index after any shuffle")
     p.add_argument("--every", type=int, default=4, help="print results every N pairs")
-    p.add_argument("--seed", type=int, default=1)
+    order = p.add_mutually_exclusive_group()
+    order.add_argument("--seed", type=int, default=1)
+    order.add_argument('--ordered', action='store_true', help='preserve the supplied opening order')
     p.add_argument("--max-plies", type=int, default=300)
     p.add_argument("--b-ms", type=int)
     p.add_argument('--b-nodes', type=int, help='different node budget for B with --nodes')

@@ -2,6 +2,183 @@
 
 The [benchmark guide](benchmarks/README.md) lists commands you can run from a fresh checkout. Names such as `arc`, `meridian` and `base` identify frozen builds. Paths under `runs/` refer to local research data outside the repository. The engine builds without a frozen opponent or downloaded tables.
 
+## Full-strength evaluation
+
+The goal for `north` was stronger unrestricted play against chess engines. The question for selection was whether a more expensive evaluation could improve decisions enough to win at the same CPU budget. The 400–2800 human model has a separate purpose and calibration. Its network stays at 128 channels, SHA-256 `05cf3cf2cd99f39ddf7ebaf3e2bcb73626b791395bdbc2d6ce416994c9edae9a`.
+
+### Network selection
+
+We tried two sets of published [Akimbo](https://github.com/jw1912/akimbo) self-play weights in Parallax's own search. The older [0.8.0 model](https://github.com/jw1912/akimbo/tree/v0.8.0) uses 768 channels and a single set of piece-square features. The [1.0.0 model](https://github.com/jw1912/akimbo/tree/v1.0.0) uses 1,024 channels, four king regions and file reflection. Both predict position value including material. We tried three multipliers on the raw score because pruning, aspiration windows and history corrections use the scale of the evaluator.
+
+The development screen used 640 scored game histories and 640 puzzles at 5,000 nodes each. The gain column averages the reduction in move loss over 24 intermediate budgets per position. The uncertainty is a paired standard error over **positions**. Puzzle counts are for the final move only. The last two columns give nodes per CPU second relative to `arc` on each workload. These are measurements of the prototypes on an AMD EPYC 7571.
+
+| Channels | Multiplier | Gain in game histories (cp) | Puzzles solved | Speed, games | Speed, puzzles |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 (`arc`) | original | 0 | 526 | 1.00 | 1.00 |
+| 768 | 0.50 | +3.068 ± 1.677 | 536 | 0.64 | 0.67 |
+| 768 | 0.70 | +4.173 ± 1.757 | 530 | 0.67 | 0.67 |
+| 768 | 0.90 | +3.949 ± 1.683 | 538 | 0.63 | 0.69 |
+| 1,024 | 0.50 | +5.275 ± 1.738 | 562 | 0.49 | 0.49 |
+| 1,024 | 0.70 | +4.775 ± 1.646 | 547 | 0.50 | 0.51 |
+| 1,024 | 0.90 | +4.688 ± 1.875 | 541 | 0.51 | 0.49 |
+
+At 3 ms of process CPU per move the 1,024-channel prototype at 0.70 scored 51W/29D/48L against the 768-channel model at 0.70 (51.17%, paired SE 4.07 pp). The larger model at 0.50 then scored 75W/27D/26L against `arc` (69.14%, SE 3.60 pp). Each pilot used 64 different openings twice. This supported trying the larger model at half scale; the head-to-head pilot left the difference between widths uncertain. Neither pilot contributes to the confirmation scores.
+
+The selected implementation uses the [MIT-licensed weights](AKIMBO-LICENSE.txt) by Jamie Whiting. The [converter](tools/import_playnet.py) checks the SHA-256 of `resources/net.bin` (`427ec8722bbadc8799c0b1d6a9bce725d4fe17df0a706bff17bab067466e4139`). The generated [integer table](src/playnet.inc) has SHA-256 `99796055bd6dd2d4a81400bd0eebe367e7b877008e64185345ff765ddb8de2b8`. The [build guide](docs/GUIDE.md#full-strength-weights) reproduces it byte for byte. The older prototype used `net-01.01.24-epoch17.bin`, SHA-256 `af7eac423df6e90c73262460bff25a2571984d6797d32b5b25ac00e1fe96cc15`.
+
+### Incremental evaluation and isolation
+
+Each worker chooses one model before searching. Search frames mark which rows are valid. A hash cutoff or a pruned move can skip the update altogether. A null move reuses the parent activation, reversing the order in which the output reads the two views. A king move that changes a region or reflection rebuilds the affected view in 64-channel blocks. The other view uses the piece changes, including the rook displacement on castling, the captured pawn square on en passant and the new piece on promotion.
+
+For each side, the clipped activation `x` ranges from 0 to 255. Multiplying by its signed output weight first keeps `x*w` in a signed 16-bit lane (maximum magnitude 32,130). The next multiplication widens to 32 bits. Even if all weights of just one sign contribute at full activation, the two-view sum is between −1,755,675,000 and 1,953,481,050. The score is `(sum / 255 + 2055) * 200 / (255 * 64)` with integer division toward zero and a 64-bit scaling product. Solved endings, bare-king conversions and halfmove-clock adjustments retain the same precedence.
+
+The [independent calculation](tests/playnet_test.cpp) rebuilds both views in board coordinates and checks a 64-bit dot product on 10,154 positions plus 20 output extremes. The native, scalar, AArch64 NEON under QEMU and sanitizer builds passed. A [Python reference](tests/playnet_reference.py) read the upstream binary directly and reproduced 3,198 UCI scores, including color reversals. This covered 1,599 of the 1,600 confirmation positions; the other was a four-piece ending. The optimized candidate also matched the prototype's decisions, nodes and depth on 120 development searches. A separate [UCI test](tests/evaluation_modes.py) checks which value reaches search when switching between the two models, the linear option, mate and infinite analysis. The search policy already isolates the hash and histories at those boundaries.
+
+The recorded 1,550 rating searches and 43,575 move explanations matched `arc` byte for byte. Another 736 comparisons found zero changed outputs, with 46 full-strength round trips per engine and 138 mate/infinite and two minor-ending round trips on `north`. The default build passed the parallel node caps, restricted move, MultiPV, cancellation, ponder, browser and 1,200-position rule checks. Eight self-play games reproduced 720 exact labels and omitted 38 lower bounds. The UCI root audit matched all 17,018 completed `arc` proofs and all 34,470 lines. Three supplemental positions still exhausted the proof budget and fell back to ordinary search. No solver limit changed.
+
+The five-piece x86-64 and emulated AArch64 executables gave identical static scores, principal variations, scores, depths, node counts and first moves on 192 positions at 2,400 nodes. AddressSanitizer and UndefinedBehaviorSanitizer passed the engine, five-piece and new network tests. The lightweight build reproduced 416 rating searches against its predecessor. The combined build passed eight reloads of the external tables and all 1,312 legal move checks in 110 five-piece classes. We also played the 12 native rook-ending mates to completion and checked all 519 plies against Syzygy.
+
+### North confirmation
+
+We packed 97,347 games from the first 48 MiB of the March 2026 [Lichess standard rated archive](https://database.lichess.org/) (compressed prefix SHA-256 `d021103448130d05e81bee0ec8e2c047a90f826959f1771a1c807c490e881517`). This yielded 6,633,390 plies and 1,140,513 scores in 17,274 annotated games. Packed file SHA-256: `91aa454711f0f9491fd758ae7ded9d3aff407b476bc7b024b1fdf85b8037015f`. Puzzles came from rows 600,001–1,000,000 of the December 2026 export (first 48 MiB SHA-256 `a02dbb13e348e724eece4cb3f0bb6d0eca32f1f0e62b235346527d49a347a194`), with a 2050–2999 rating, at least 100 plays and 85 popularity, excluding mates in one. We classified them in priority order: defense or equality, quiet moves, endings, mates, then other.
+
+Game samples required two players rated at least 1700, an annotated game of at least 48 plies, at least six pieces, four legal choices, no prior occurrence of the current position and a score within 115 cp of equality. Late positions had at most 13 pieces. Other positions were split into plies 17–26 and later middlegames. We sampled one position per game. The stored move history is part of the test.
+
+The local exclusions covered 90,484 earlier entries. We checked 3,435 candidate diagrams against 21 local data sources and dropped 136 overlaps. Akimbo's underlying self-play positions were unavailable for an independent overlap check. After shuffling with seed 3914439, the first 80 positions of each category were set aside. The following 200 per category formed the confirmation sample. Its first six tab-separated fields, with no header and one LF per row, hash to `e19a406602f75a5176acb861c42b4557718ba7a5ee22ae760ce37f768c1d98a9`. We froze the candidate before running that sample.
+
+Both builds searched each [position](benchmarks/decisions-north-9000.tsv) once at **9,000 nodes**, with one thread, no book and a fresh 8 MiB hash. We alternated which build searched first. For game positions where the moves differed, Stockfish 16 searched each resulting position at 75,000 nodes, retaining the played history and clearing its 8 MiB hash between searches. Positive differences favor North. Equal moves contribute zero, and each difference is clipped to ±300 cp before averaging across the entire category. The ± entries below are paired standard errors.
+
+| Game phase | Positions | Different moves | Preferred North · tie · Arc on differences | Mean change (cp) |
+| --- | ---: | ---: | ---: | ---: |
+| Opening | 200 | 68 | 31 · 1 · 36 | +3.505 ± 1.919 |
+| Middlegame | 200 | 74 | 49 · 6 · 19 | +8.750 ± 3.393 |
+| Late | 200 | 82 | 44 · 9 · 29 | +11.600 ± 4.149 |
+| **All** | **600** | **224** | **124 · 16 · 84** | **+7.952 ± 1.899** |
+
+The approximate 95% interval for the mean was **+4.23 to +11.67 cp**. North gained at least 50 cp in 47 positions and lost at least 50 cp in 16. Three gains exceeded the clip. Using ±100 instead gave +4.917 cp; the unclipped mean was +8.370 cp. For example, on `f22583`, North played **36.f4** (+2 cp) where Arc played **36.Kc3** (−310 cp). On `f22760`, North's **16…Bxf3** (+87 cp) gave up much of the advantage Stockfish saw after Arc's **16…Nxg2** (+265 cp). These are estimates at one judge budget. [Replay the comparison](benchmarks/README.md#north-decisions) to check each move and score.
+
+| Puzzle category | Arc | North | Gains · losses | Change (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| Defense or equality | 168 | 174 | 16 · 10 | +3.0 ± 2.55 |
+| Quiet | 155 | 153 | 18 · 20 | −1.0 ± 3.09 |
+| Endgame | 177 | 177 | 11 · 11 | 0.0 ± 2.35 |
+| Mate | 198 | 195 | 1 · 4 | −1.5 ± 1.12 |
+| Other | 173 | 181 | 12 · 4 | +4.0 ± 1.99 |
+| **All** | **871** | **880** | **58 · 49** | **+0.9 ± 1.04** |
+
+Of the 139 different puzzle choices, 32 missed with both moves. The approximate 95% interval for the overall change was −1.13 to +2.93 pp (two-sided exact paired sign test *p* = 0.439). This is inconclusive. The [public 500-puzzle comparison](benchmarks/README.md#puzzle-accuracy) is separate development data.
+
+### Tactical speed
+
+In a [follow-up](benchmarks/README.md#timed-puzzles) we searched the same 1,000 puzzles using the 4 ms process CPU target from the match. After seeing the decline we also tested 16 ms. Each worker started with a clean 16 MiB hash per position. A fixed-node check of both workers reproduced the moves and node counts for the first 40 puzzles in the UCI comparison.
+
+| Target | Arc solved | North solved | Gains · losses | Change ± SE (pp) | CPU seconds, Arc · North | Nodes, Arc · North |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [4 ms](benchmarks/puzzles-north-4ms.tsv) | 818 | 759 | 62 · 121 | −5.90 ± 1.34 | 3.733 · 3.961 | 3,698,400 · 1,547,701 |
+| [16 ms](benchmarks/puzzles-north-16ms.tsv) | 876 | 851 | 51 · 76 | −2.50 ± 1.13 | 13.823 · 14.393 | 12,486,718 · 5,260,381 |
+
+The 4 ms shortfall was especially large on mates (157/200 for North versus 189/200 for Arc). At 16 ms that gap narrowed to five, but North missed 14 more endgame puzzles. The approximate 95% intervals for the overall changes were −8.53 to −3.27 pp and −4.71 to −0.29 pp. These repeated tests show a cost to tactical accuracy under time pressure. At the same node count the [STS score](benchmarks/README.md#sts-and-arasan) rose by 6,651 points and the Arasan result fell by 12 solves. Lower throughput alone cannot account for all of the tactical losses.
+
+We replayed all 4,000 timed searches through UCI with the recorded node counts. All moves, depths and counts matched. For the one solved four-piece position (`61AfY`), requesting one node reproduced the zero-node table result for both engines at both budgets.
+
+### Five-piece positions with one correct move
+
+North preserved all 1,500 outcomes in the [February sample](#five-piece-game-positions), including three defenses missed by Arc. At 2,000, 32,000 and 128,000 nodes it also held all three. Only 181 of the 1,500 positions had exactly one correct move, so we took a harder sample from the March archive after freezing North.
+
+We took the first five-piece position from each unannotated game with a recorded next move, at least two legal moves and no castling rights. Of 5,175 candidates, 5,163 survived the initial duplicate and exclusion checks. Comparing with 21 local sources removed another 269. Of the remaining 4,894 positions, unrounded Syzygy tables identified **301 wins and 242 draws with exactly one move preserving the result**. We kept every such position. The [543 positions](benchmarks/endings-north-8000.tsv) were frozen before testing (first five fields, LF, no header: `6c1fcf6ebcbfe08b67518265ce86209a3074c6997c7b5c3d6f590433e5ba454e`). We checked the game histories and all 4,447 legal replies. The halfmove clock starts at zero after the capture.
+
+| Player | Wins given up | Draws lost | Correct | Errors in 116 rook endings |
+| --- | ---: | ---: | ---: | ---: |
+| Game move | 35 | 19 | 489 / 543 | 15 |
+| Arc | 13 | 4 | 526 / 543 | 5 |
+| North | 4 | 2 | **537 / 543** | 1 |
+
+The default builds had one thread, a clean 8 MiB hash per position, no book and 8,000 nodes. Among 17 different choices, North corrected 13 errors, introduced two and chose a different wrong move twice. The gain was **2.03 ± 0.71 pp** (paired SE; approximate 95% interval 0.64–3.41 pp, two-sided sign test *p* = 0.0074). It describes this selected mix of critical positions. The optional five-piece tables found the only correct move in all 116 covered positions with one hit and zero search nodes each.
+
+We reran the six misses to see which moves a larger search would recover. Bold moves are correct. The two new misses against Arc were `m42664` and `m90315`.
+
+| Game | Required result | Only move | 2,000 nodes | 8,000 | 32,000 | 128,000 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `m30897` | Win | Kd3 | Kf1 | Kf2 | **Kd3** | **Kd3** |
+| `m33997` | Win | Ke5 | Ng5+ | Ng5+ | **Ke5** | **Ke5** |
+| `m42664` | Win | f6 | Ke5 | Ke5 | **f6** | **f6** |
+| `m43283` | Draw | Kf5 | Kh5 | Kg5 | **Kf5** | Kf6 |
+| `m75896` | Draw | Re8 | Rh6 | Re1 | Re7 | **Re8** |
+| `m90315` | Win | Kf3 | Kf2 | Kf1 | **Kf3** | **Kf3** |
+
+The four winning positions became draws after North's 8,000-node choices. Both defensive mistakes lost. In `m43283` the king found the drawing square at 32,000 nodes but moved away from it at 128,000. In `m75896` the default build found Re8 at 128,000 nodes and still evaluated the position at −279 cp. A correct move can come with an inaccurate evaluation.
+
+### Games against Arc
+
+The [replay instructions](benchmarks/README.md#north-against-arc) use the original histories from the published games. The November 2025 Lichess opening pool had 4,398 entries, SHA-256 `3dc7e646ad4d4dfc7ddb089143af889fb880b0ab1435f092c05509ac39006378`. With Python shuffle seed 629133, the two pilots used offsets 3376–3439 and 3440–3503. The frozen CPU match used 3520–3711 and the fixed-node match used 3712–3807. The earlier 3,328 starts shared no ending diagram with these or the scheduled clock matches. The [worker](tools/match_worker.cpp) uses one process per player and measures `CLOCK_PROCESS_CPUTIME_ID` on Linux. A separate UCI comparison at 750 nodes reproduced all 587 searched plies over six games with the public worker interface.
+
+**Process CPU.** At 4 ms per move, `north` scored 193W/73D/118L, or **59.766%** (paired SE 2.152 pp; approximate 95% interval 55.55–63.98%; two-sided sign-flip *p* = 0.0000147). North scored 98W/36D/58L as White and 95W/37D/60L as Black. The 192 opening pairs yielded 13, 27, 71, 34 and 47 occurrences of 0, ½, 1, 1½ and 2 points. Nine draws reached the ply limit. The score corresponds to a logistic rating difference of about +69 at this budget (`400 log₁₀(score / (1 − score))`); it gives no absolute rating.
+
+| Player | Searches | CPU seconds | Median ms | Nodes | Mnodes/CPU s | Mean depth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| North | 22,772 | 89.954 | 4.158 | 39,786,573 | 0.442 | 4.795 |
+| Arc | 22,740 | 87.466 | 4.078 | 87,171,960 | 0.997 | 5.801 |
+
+These were equal targets. Polling granularity and early stops gave North 2.84% more aggregate CPU time. We checked the player, UCI move, SAN, timing, search counts and per-game sums for all 45,512 searches. Independent Syzygy replay found no worsened outcome on any of 1,513 five-piece moves, 1,316 four-piece moves or 236 three-piece moves in this match.
+
+**Fixed nodes.** At 8,000 nodes per move on 96 other openings, North scored 151W/27D/14L, or **85.677%** (paired SE 1.950 pp; approximate 95% interval 81.85–89.50%; two-sided sign-flip *p* = 5.79 × 10⁻²⁴). Two games reached the ply cap. Pair counts were 0, 1, 13, 26 and 56. Both engines preserved every outcome across 886 five-piece moves, 781 four-piece moves and 130 three-piece moves checked against Syzygy.
+
+| Player | Searches | CPU seconds | Nodes | Mnodes/CPU s | Mean depth |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| North | 10,954 | 202.391 | 80,780,518 | 0.399 | 6.893 |
+| Arc | 10,885 | 82.498 | 80,654,061 | 0.978 | 6.546 |
+
+North used **2.45 times** as much process CPU in this match. The fixed-node comparison measures how much the new evaluator gets out of a search tree of a given size. The CPU match carries more weight for the decision to adopt it.
+
+We checked all 21,839 search records and reran both colors of every twelfth opening through the UCI engines. All 2,126 sampled moves, node counts, scores, depths and table hits matched. The public workers also reproduced the first four games, including all 490 moves searched, the node totals and the depth sums. The CPU medians in the original node-limited run were 19.657 ms for North and 8.074 ms for Arc.
+
+### Games against external engines
+
+The 3200 goal needs a rating pool and a time control. We used the [Computer Chess Index](https://computer-chess-index.github.io/cci/) as a reference for choosing a near-target opponent. Its 2026-12-30 E-core listing put Velvet 8.1.1 at **3201** on the short control, 3429 on the long control and 3497 on the very long control. We used the [short clock](https://github.com/computer-chess-index/cci/blob/main/METHODOLOGY.md), 8 s + 80 ms per move. The index uses a different opening book, an Intel Core Ultra 7 265T E-core for this list and scaled BayesElo ratings from a tournament linking three clock settings. Our local match on a shared AMD EPYC host cannot assign Parallax a rating on that list.
+
+Each game used a single thread, 16 MiB hash, no book or pondering, and a 300-ply limit. Both players and the controller shared logical CPU 0 for each clock match. The controller charges elapsed time through receipt of the move. Host activity changed during the runs. The comparison against Weiss 2.0 was particularly sensitive to clock losses:
+
+| Player vs Weiss, 1.5 s + 25 ms | Wins · draws · losses | Score | Time losses: player · Weiss | 300-ply draws |
+| --- | ---: | ---: | ---: | ---: |
+| [Arc](benchmarks/arc-weiss.pgn) | 54 · 25 · 17 | 69.27% | 0 · 3 | 6 |
+| [North](benchmarks/north-weiss.pgn) | 86 · 5 · 5 | 92.19% | 4 · 64 | 0 |
+
+The paired score difference across the same 48 openings (offsets 3328–3375) was +22.92 ± 4.52 pp. Only six opening pairs finished without a timeout in **both** matches. Conditioning on those six would select games by their outcomes. The large imbalance in flags makes this comparison unsuitable for estimating a playing-strength gain. We retained both complete runs. Weiss was built from [v2.0](https://github.com/TerjeKir/weiss/tree/v2.0) with `make basic WARN='-Wall -Wextra -Wshadow'` in `src/`, executable SHA-256 `f33c880622c863ff8f3e3f8d9f481c6fff50878f13787bcc0cb0728bb784948c`. Its time manager uses a fixed 6 ms reserve. Parallax used the same setting.
+
+We used the [Linux AVX2 Velvet 8.1.1 release](https://github.com/mhonert/velvet-chess/releases/tag/v8.1.1), SHA-256 `33ead45675bb7fbe856c70c05a3a492e74ac01c54d359ae0d2e47b173452e3b4`, on offsets 3504–3519. In the [first match](benchmarks/north-velvet.pgn) Velvet flagged 12 times. The original controller gave North a win in round 3 despite its bare king. The corrected result is a draw; the PGN retains `OriginalResult`, all moves and the termination. The runner and the independent scorer now check mating material on flags. The corrected total was 14W/11D/7L (60.94%, SE 7.90 pp), including just three wins by checkmate. In the eight pairs without timeouts North scored 3W/6D/7L. The initial match motivated a rerun on the same openings, increasing both reserves from 15 to 60 ms.
+
+The [60 ms rematch](benchmarks/north-velvet-60.pgn) reduced the clock losses to one (Velvet, round 19). Round 11 reached the ply cap. North scored **8W/15D/9L**, or **48.44%** (paired SE 5.80 pp, approximate 95% interval 37.06–59.81%). The 15 pairs without timeouts gave 7W/14D/9L. North preserved the outcome of all 154 moves checked with five or fewer pieces. The two matches share openings, so we report them separately. The second run gives the more useful clock comparison, with substantial uncertainty in both directions.
+
+Round 7 illustrates why a clock-aware endgame solver matters. After **113.Ke5+**, Black had seven legal moves. Syzygy confirmed that only **113…Ke3** still won; Velvet chose **113…Kc3** and the game ended in a fifty-move draw. With the original history and a one-node request, Parallax's four-piece tables returned the full 55-ply mate after Ke3. With the same diagram and the halfmove clock advanced from 55 to 57, mate takes 59 plies. At 58 even Ke3 draws. The [regression test](tests/mate_history.py) checks all seven moves at all three clocks.
+
+### Fixed-node games against Velvet
+
+We removed the game clock and requested 8,000 nodes per move on 32 fresh openings (offsets 3808–3839), each with both colors. In the [64 games](benchmarks/north-velvet-8000.pgn) North scored **39W/23D/2L**, or **78.91%** (paired SE 3.74 pp, approximate 95% interval 71.57–86.24%; sign-flip *p* = 6.18 × 10⁻⁷). Four draws reached the ply cap. North scored 23W/9D/0L as White and 16W/14D/2L as Black.
+
+The [search records](benchmarks/north-velvet-8000.tsv.gz) include CPU time measured by sampling the engine process clock around each UCI request. This includes engine-side UCI processing and game resets, whereas the internal match workers time the search call alone. Node definitions, early stops and reporting differ between engines. North used **17.4% more CPU** even though it reported fewer nodes.
+
+| Engine | Searches | Reported nodes | Above 8,000 | Maximum | CPU seconds | Median ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| North | 4,432 | 32,407,753 | 0 | 8,000 | 83.843 | 19.839 |
+| Velvet | 4,416 | 34,992,983 | 432 | 8,049 | 71.398 | 16.620 |
+
+Velvet reported a total of 1,023 nodes above the requests on those 432 searches. Syzygy found no worsened outcome in North's 421 moves with three to five pieces. Velvet worsened one of 416: **134.Ra4** in round 40. The only winning moves, **Kc2** and **Kc3**, mate in 21 plies, reaching exactly 100 halfmoves on checkmate. Advancing the clock one ply makes every move draw. The [mate tests](tests/mate_history.py) cover all 22 legal choices at both clocks.
+
+**Allowing Velvet more nodes.** After observing the difference in CPU time, we fixed another 32 opening pairs (offsets 3840–3871) and gave Velvet 10,000 nodes to North's 8,000. We checked that all 3,872 opening diagrams used so far were distinct before running the [follow-up](benchmarks/north-velvet-8000-10000.pgn). North scored **30W/20D/14L**, or **62.50%** (paired SE 4.35 pp, approximate 95% interval 53.98–71.02%; sign-flip *p* = 0.0127). It scored 15W/12D/5L as White and 15W/8D/9L as Black. Five games reached the ply cap.
+
+| Engine | Searches | Reported nodes | Above request | Maximum | CPU seconds | Median ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| North | 3,902 | 29,224,446 | 0 | 8,000 | 74.452 | 19.933 |
+| Velvet | 3,894 | 38,510,160 | 443 | 10,023 | 75.616 | 19.920 |
+
+The [recorded CPU totals](benchmarks/north-velvet-8000-10000.tsv.gz) came within 1.6% of each other. Velvet reported a total of 1,048 nodes above its requests on 443 searches. The time balance is specific to this host and these openings. Both node tests bypass normal game-clock management. The [8 s + 80 ms rematch](#games-against-external-engines) remains the closest local test to the target time control.
+
+Syzygy found one error in North's 340 moves with three to five pieces, and two in Velvet's 340. In round 12, North's **61…c5** lost the draw available only with **61…Kc4**. Velvet answered **62.a4** and missed the only win, **62.Nc7**. North found Kc4 at 32,000 and 128,000 nodes in a fresh search with the original history. In round 61, Velvet's **129…Nf2** missed the last opportunity for a bishop-and-knight mate under the fifty-move rule. Parallax's native tables gave **129…Kf5** with a 47-ply mate.
+
+### Release decision
+
+North becomes the default for unrestricted play. The main evidence is the win over Arc at the same CPU target, supported by the independent judgments on game positions and the five-piece results. The lower throughput, timed puzzle losses and Arasan regression are the clearest costs. The external matches justify further testing near the 3200 target. An absolute rating still requires games in a defined pool under comparable conditions.
+
 ## Search and endgame experiments after Meridian
 
 The control for this round was `meridian`, built from the engine sources in `788abc5`. The integrated build, `arc`, combines the `raven` search with the implementation changes tested in `quick` and the new repetition solver. Both executables use the same neural network, SHA-256 `05cf3cf2cd99f39ddf7ebaf3e2bcb73626b791395bdbc2d6ce416994c9edae9a`. The [earlier comparisons](#direct-comparison-with-the-original-engine) cover `meridian` against `base`.

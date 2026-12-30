@@ -131,6 +131,14 @@ def fallback(engine, board, move, fresh_plies):
 
 
 def queen_endings(engine):
+    # North–Velvet rematch, round 7, after 113.Ke5+. Only ...Ke3 still
+    # wins. Two extra reversible plies lengthen the mate, three draw it.
+    board = chess.Board('8/8/8/3RK3/1q6/8/3k4/8 b - - 55 113')
+    scores = {m.uci(): 0 for m in board.legal_moves}
+    for clock, distance in ((55, 55), (57, 59), (58, 0)):
+        board.halfmove_clock = clock
+        table_moves(engine, board, dict(scores, d2e3=distance, b4d4=-18))
+
     for fen, moves, move, fresh, restricted in DEFENSES:
         board = history(fen, moves)
         table_line(engine, board.copy(stack=False), fresh)
@@ -154,6 +162,14 @@ def queen_endings(engine):
 
 def verify(exe):
     with chess.engine.SimpleEngine.popen_uci(str(exe), timeout=20) as engine:
+        # North–Velvet, 8,000 nodes, round 40. Kc2 and Kc3 mate exactly
+        # at halfmove 100; the played 134.Ra4 gives up the win.
+        board = chess.Board('8/8/8/8/6R1/4k3/1K6/8 w - - 79 134')
+        draws = {m.uci(): 0 for m in board.legal_moves}
+        table_moves(engine, board, dict(draws, b2c2=21, b2c3=21))
+        board.halfmove_clock += 1
+        table_moves(engine, board, draws)
+
         board = history(*QUEEN_DRAW)
         fresh = board.copy(stack=False)
         off_pv = table_line(engine, fresh, -14)['pv']

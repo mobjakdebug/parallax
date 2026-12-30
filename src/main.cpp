@@ -423,9 +423,20 @@ public:
                 }
                 if (cmd == "d") { emit("Fen: " + game.pos.fen()); continue; }
                 if (cmd == "eval") {
-                    net::Accumulator acc;
-                    acc.init(game.pos);
-                    emit("info string eval neural " + std::to_string(evaluate(game.pos, &acc)) +
+                    int neural;
+#ifndef PARALLAX_NO_PLAYNET
+                    if (!opts.limitStrength) {
+                        playnet::Accumulator acc;
+                        acc.init(game.pos);
+                        neural = evaluate(game.pos,acc);
+                    } else
+#endif
+                    {
+                        net::Accumulator acc;
+                        acc.init(game.pos);
+                        neural = evaluate(game.pos,&acc);
+                    }
+                    emit("info string eval neural " + std::to_string(neural) +
                          " linear " + std::to_string(evaluate(game.pos)) + " cp side-to-move");
                     continue;
                 }

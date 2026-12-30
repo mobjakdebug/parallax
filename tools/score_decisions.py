@@ -47,6 +47,10 @@ def summarize(rows):
         if suite == 'puzzle':
             solved = [sum(r[k] == r['answer'] for r in group) for k in ('control', 'candidate')]
             print(f'{solved[0]} → {solved[1]} solved, +{diffs.count(100)} −{diffs.count(-100)}, ', end='')
+        else:
+            better = sum(d > 0 for d in diffs)
+            worse = sum(d < 0 for d in diffs)
+            print(f'candidate preferred {better}, control {worse}, tied on {count-better-worse} changes, ', end='')
         units = 'pp' if suite == 'puzzle' else 'cp'
         print(f'{statistics.mean(diffs):+.3f} {units}, paired SE {se:.3f}')
 
@@ -82,15 +86,20 @@ def puzzles(path, lookup):
                     return
 
 
-def games(path, lookup):
+def games(path, lookup, *, prefix='f', unannotated=False):
     # One-based records and plies in training/corpus.hpp's native pack format.
     with path.open('rb') as src:
         for index in range(1, max(int(k[1:]) for k in lookup) + 1):
-            _, _, _, length, _, _ = struct.unpack('=4HhH', src.read(12))
-            key = f'f{index}'
+            header = src.read(12)
+            if len(header) != 12:
+                raise ValueError(f'missing game header at index {index}')
+            _, _, _, length, _, annotated = struct.unpack('=4HhH', header)
+            key = f'{prefix}{index}'
             if key not in lookup:
                 src.seek(length * 6, 1)
                 continue
+            if unannotated and annotated:
+                raise ValueError(f'{key}: expected an unannotated game')
             plies = int(lookup[key]['ply'])
             blob = src.read(length * 6)
             if not 0 < plies <= length or len(blob) != 6 * length:

@@ -38,7 +38,7 @@ In the [Evans Gambit](http://127.0.0.1:8765/?example=evans), White has given up 
   <a href="http://127.0.0.1:8765/?example=evans"><img src="docs/board.png" width="880" alt="The local Parallax board analyzing the Evans Gambit after 8…Bb6. An arrow shows the white bishop moving from c1 to b2."></a>
 </p>
 
-- **What does the engine like?** In the one-second search above, **9.Bb2** edged out **9.h3** by one centipawn. Select **Explore line** and drag the slider to see how a variation unfolds. Press **Esc** to return.
+- **What does the engine like?** The screenshot shows an earlier build choosing **9.Bb2**. In a 25,000-node search with three lines, the new build put **9.Bb5** one centipawn ahead of **9.Qb3**. Select **Explore line** and drag the slider to see how a variation unfolds. Press **Esc** to return.
 - **What would a player choose?** Switch to **Play** at **1500**. The model puts **9.Nc3** first at **19.8%**, followed by **9.d5** at **18.5%**. Select a move to see the strongest reply the model found and how easy it might be to overlook.
 
 <details>
@@ -75,29 +75,27 @@ One more to try: **[Down a queen](http://127.0.0.1:8765/?example=repetition)**. 
 
 ## Benchmarks
 
-The current engine (`arc`) uses changes in evaluation to order quiet moves and spends less search on losing captures that give check. In endings it can rule out unreachable repetitions before exploring every branch. The [rating model](EXPERIMENTS.md#rating-mode-and-build-checks) reproduced all **1,550** seeded searches against the previous version (`meridian`).
+The current build, **North**, scored **59.77%** against the previous version, **Arc**, in [384 games](benchmarks/match-north-4ms.pgn) with a 4 ms process CPU target per move. North won 193, drew 73 and lost 118. Each opening was played with both colors. The approximate 95% interval over opening pairs was 55.55–63.98%.
 
-| Test | `meridian` | `arc` | Conditions |
+North uses a [1,024-channel neural evaluator](EXPERIMENTS.md#full-strength-evaluation) for unrestricted play. It searched about 44% as many nodes per CPU second in this match. The human model retains its original 128-channel network. All **1,550 seeded searches** and **43,575 move explanations** matched Arc.
+
+| Test | Arc | North | Conditions |
 | --- | ---: | ---: | --- |
-| [Included puzzles](benchmarks/README.md#puzzle-accuracy) | 479 / 500 | **482 / 500** | 25,000 nodes · development set |
-| [Fresh Lichess puzzles](benchmarks/README.md#replay-the-9000-node-comparison) | 1,708 / 2,000 | 1,708 / 2,000 | 9,000 nodes · 34 gains, 34 losses |
-| [Strategic Test Suite](benchmarks/README.md#sts-and-arasan) | 109,683 | **110,525** | 12,000 nodes · 1,436 positions with partial credit |
-| [Arasan 2026](benchmarks/README.md#sts-and-arasan) | 31 / 173 | **36 / 173** | 12,000 nodes · best or avoid moves |
-| [Five-piece game positions](benchmarks/README.md#five-piece-game-positions) | 4 errors | **3 errors** | 8,000 nodes · 590 of 1,500 positions had a move that could worsen the outcome |
-| [Endgames with repetition](benchmarks/README.md#repetition-positions) | 16,559 / 16,560 | **16,560 / 16,560** | 14.15% fewer proof steps at the same limit |
+| [Included puzzles](benchmarks/README.md#puzzle-accuracy) | 482 / 500 | **485 / 500** | 25,000 nodes · development set |
+| [Fresh puzzles](benchmarks/README.md#north-decisions) | 871 / 1,000 | 880 / 1,000 | 9,000 nodes · 58 gains, 49 losses; inconclusive |
+| [Same puzzles, timed](benchmarks/README.md#timed-puzzles) | **818 and 876** | 759 and 851 | Solves out of 1,000 at 4 ms and 16 ms of CPU time respectively |
+| [Fresh game positions](EXPERIMENTS.md#north-confirmation) | 84 preferred | **124 preferred** | Stockfish 16 judged 224 disagreements, including 16 ties, across 600 positions |
+| [Strategic Test Suite](benchmarks/README.md#sts-and-arasan) | 110,525 | **117,176** | 12,000 nodes · 1,436 positions with partial credit |
+| [Arasan 2026](benchmarks/README.md#sts-and-arasan) | **36 / 173** | 24 / 173 | 12,000 nodes · best or avoid moves |
+| [Five-piece game positions](benchmarks/README.md#five-piece-game-positions) | 3 errors | **0 errors** | 8,000 nodes · 590 of 1,500 positions had a move that could worsen the outcome |
+| [Five pieces, only move](benchmarks/README.md#five-pieces-with-only-one-correct-move) | 526 / 543 | **537 / 543** | 8,000 nodes · one move held the win or draw in each position |
+| [Endgames with repetition](benchmarks/README.md#repetition-positions) | 16,560 / 16,560 | 16,560 / 16,560 | All main proof positions, including 34,012 child continuations |
 
-On [750 game positions](EXPERIMENTS.md#final-move-comparison) the two builds chose different moves 112 times. With 75,000 nodes per move, Stockfish 16 preferred the new choice in 59 cases and the previous one in 46, with seven ties. Tripling the judge budget gave 54 preferences each and four ties. The average change across all 750 fell from **+0.89 ± 0.53** to **+0.42 ± 0.59 centipawns** (paired standard errors).
+In [192 games at 8,000 nodes per move](benchmarks/match-north-8000.pgn), North scored **85.68%** and used **2.45×** Arc's CPU time. The 4 ms match above is the better guide to strength under time pressure.
 
-At [100,000 nodes](benchmarks/README.md#longer-searches-on-three-more-suites), the new build solved four more Eigenmann endgames, tied on Eigenmann Rapid and solved two fewer Win at Chess positions.
+**How close is 3200?** At 8 seconds plus 80 ms per move, North scored 8 wins, 15 draws and 9 losses in a [rematch with Velvet 8.1.1](benchmarks/north-velvet-60.pgn), a 3201-rated opponent on the Computer Chess Index short list. That small sample, on different hardware and with one clock forfeit, leaves 3200 unverified. North also scored **62.50%** in [64 games](EXPERIMENTS.md#fixed-node-games-against-velvet) at 8,000 nodes to Velvet's 10,000, with similar total CPU time. Those games bypassed the clock.
 
-Each [head-to-head match](benchmarks/README.md#arc-against-meridian) used **240 distinct openings**, played once with each color.
-
-| Limit per move | Wins · draws · losses | Score | Approx. 95% interval | Games |
-| --- | ---: | ---: | ---: | --- |
-| 3 ms process CPU target | 178 · 149 · 153 | 52.60% | 48.87–56.33% | [PGN](benchmarks/match-arc-3ms.pgn) |
-| 8,000 nodes | 165 · 168 · 147 | 51.88% | 48.23–55.52% | [PGN](benchmarks/match-arc-8000.pgn) |
-
-Scores count draws as half a point. These short searches leave the playing-strength gain uncertain. [Run the benchmarks](benchmarks/README.md) or replay the previous version's matches against the original engine at [8,000 nodes](benchmarks/README.md#replay-the-960-game-match) and [4 ms of CPU time](benchmarks/README.md#replay-the-4-ms-cpu-match).
+[External match conditions and caveats](EXPERIMENTS.md#games-against-external-engines) · [Replay the benchmarks](benchmarks/README.md) · [Earlier results](EXPERIMENTS.md#search-and-endgame-experiments-after-meridian)
 
 ## Choose a build
 
@@ -122,5 +120,7 @@ All commands above produce `./parallax`. See the [full guide](docs/GUIDE.md) for
 | [`benchmarks/`](benchmarks/) | Replayable games, puzzle answers and measurement instructions |
 
 ### Credits
+
+The unrestricted evaluator uses [Akimbo v1.0.0 weights](https://github.com/jw1912/akimbo/tree/v1.0.0) by Jamie Whiting ([MIT license](AKIMBO-LICENSE.txt)). The [conversion instructions](docs/GUIDE.md#full-strength-weights) reproduce the bundled coefficients. Include the license when redistributing builds with those weights.
 
 The opening book adapts [evaluations and statistics by MyChessLab](https://mychesslab.uk/) ([source data](https://huggingface.co/datasets/mychesslab/open-chess-evals/tree/f5e7175b4b9d910f0d08240ae095a98617e0e9d4), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Games, puzzles and analysis data come from the [Lichess open database](https://database.lichess.org/). The board uses DM Sans under the [SIL Open Font License](web/OFL.txt).

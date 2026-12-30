@@ -19,10 +19,10 @@ Open **http://127.0.0.1:8765**. The web server uses only the Python standard lib
 
 | Executable | Endgame support | Example size |
 | --- | --- | ---: |
-| `./parallax` | Embedded three- and four-piece tables | 70.1 MiB |
-| `build/parallax-lite` | Three pieces and selected four-piece endings on demand | 2.9 MiB |
-| `build/parallax-five` | Default tables plus five rook-ending families | 144.3 MiB |
-| `build/parallax-combo` | Five-piece build plus the Fathom reader for external Syzygy files | 144.4 MiB |
+| `./parallax` | Embedded three- and four-piece tables | 76.2 MiB |
+| `build/parallax-lite` | Three pieces and selected four-piece endings on demand | 8.9 MiB |
+| `build/parallax-five` | Default tables plus five rook-ending families | 150.3 MiB |
+| `build/parallax-combo` | Five-piece build plus the Fathom reader for external Syzygy files | 150.4 MiB |
 
 The example sizes are for Linux x86-64. The lightweight executable used the compiler's default CPU target. The other three used the build host's native instructions. The example combined binary linked Fathom statically. Supply Fathom separately to build it. `make clean` removes the default executable and `build/`, including any additional builds there.
 
@@ -36,6 +36,8 @@ make ARCH=-march=native FIVE=1 BUILD=build/five EXE=build/parallax-five all test
 `FIVE=1` adds five-piece endings with **king, rook and one extra piece against king and rook**. The extra piece can be a pawn, knight, bishop, rook or queen. This option requires `FOUR=1` for captures. It adds 74.2 MiB to the executable and several minutes to the first build on the test host. The default and lightweight builds omit it. To play with the larger engine, run `python3 web/server.py --engine build/parallax-five`.
 
 On Linux, hash tables of at least 2 MiB request transparent huge pages in a separate mapping. The kernel can ignore the hint. A resize releases the old mapping. Other platforms use standard allocation. The evaluator selects AVX2 or AArch64 NEON at compile time when available and also has a scalar path.
+
+All four builds include two neural networks. For a smaller executable, `make FOUR=0 PLAYNET=0` retains just the 128-channel model and uses it in both modes. When distributing a build with the full-strength network, include [AKIMBO-LICENSE.txt](../AKIMBO-LICENSE.txt) with the executable.
 
 ## Web board
 
@@ -131,7 +133,8 @@ Use `stop` to end `go infinite` and `quit` to exit. Set `UCI_LimitStrength` to `
 | `SyzygyPath` | empty when built | Select an external table directory with `SYZYGY=1`. |
 
 - `MultiPV` requests multiple alternatives. `go searchmoves ...` restricts the root. `OwnBook` is used in clock games; explicit node, time-per-move and depth limits bypass the repertoire.
-- `Neural` selects the incremental evaluator. `NativeFour` switches the native four-piece tables. `UCI_LimitStrength` with `UCI_Elo` (400–2800) selects the human model; the number is a playing-style setting, not a measured tournament rating.
+- With `Neural` enabled, ordinary full-strength searches, `go mate` and `go infinite` use the 1,024-channel network. Regular `UCI_LimitStrength` searches use the 128-channel model that the human move forecasts were fitted with. The 400–2800 range describes the target playing style. Changes between these search modes clear incompatible hash entries and move histories.
+- `eval` prints the static neural and linear scores for the side to move. It selects the neural score by `UCI_LimitStrength` even if `Neural` is disabled for search. For example, after `position startpos moves e2e4`, the bundled networks give +4 cp in full-strength mode and −17 cp in rating mode. The linear score is −11 cp in both.
 - `NativeFive` appears only in `FIVE=1` builds and defaults to `true`. It is independent of `NativeFour`. Disabling either option lets a configured Syzygy installation handle the corresponding roots. The five-piece solver is disabled in rating mode and for `go mate`.
 - The score is from the side to move. A `lowerbound` marks a move that beat the previous leader before the wider search was interrupted. A bound carries no speculative continuation. Self-play omits these evaluations from training labels.
 - A solved root can return immediately with `tbhits 1` and `nodes 0`. Large decisive scores encode the distance to a capture, pawn move or mate (DTZ). `score mate` is reserved for a mate distance. The web board distinguishes solved results from ordinary centipawn estimates.
@@ -232,7 +235,9 @@ make sanitize
 .venv/bin/python tests/differential.py
 .venv/bin/python tests/parallel_search.py
 .venv/bin/python tests/rating_cache.py
+.venv/bin/python tests/evaluation_modes.py
 .venv/bin/python tests/mate_history.py
+.venv/bin/python tests/compare_matches_test.py
 .venv/bin/python tests/epd_test.py
 .venv/bin/python tests/decisions_test.py
 .venv/bin/python tests/endings_test.py
@@ -240,7 +245,7 @@ make sanitize
 .venv/bin/python tools/puzzles.py --nodes 25000
 ```
 
-`make test` checks the deployed network against a separate 64-bit calculation. `network-wide-test` uses synthetic 256-channel coefficients in its own build directory to exercise arithmetic near the signed 32-bit limit. To force the scalar evaluator, add `ARCH=-DPARALLAX_SCALAR` to either test command.
+`make test` checks both deployed networks against separate 64-bit calculations. `tests/evaluation_modes.py` checks the bundled models through UCI, including mate and infinite searches while rating mode is enabled. Pass `--compact` for the `PLAYNET=0` build. `network-wide-test` uses synthetic 256-channel coefficients in its own build directory to exercise arithmetic near the signed 32-bit limit. To force the scalar evaluator, add `ARCH=-DPARALLAX_SCALAR` to either test command.
 
 Adjust the browser executable to your local Chromium installation. The browser test also accepts `--engine build/parallax-lite --lite` and `--engine build/parallax-five --five`. It checks the different endgame displays, all four promotion choices, preview navigation, repetition with and without history, and restoration of the saved game after visiting the examples.
 
@@ -250,7 +255,7 @@ For a quick installation check, run `.venv/bin/python tests/installed.py`. Add `
 
 `tests/parallel_search.py` checks shared node limits, MultiPV, restricted moves and the return to rating mode with two to six search threads. `tests/rating_cache.py` checks a promotion decision before and after solving a bishop-and-knight ending in the same process. Both accept `--engine PATH`. For exact comparisons of the rating model's floating-point explanations, compile both engines for the same CPU target.
 
-The [9,000-node comparison](../benchmarks/README.md#replay-the-9000-node-comparison) includes the positions and first moves for both builds. For an external position test, see the [STS and Arasan benchmark](../benchmarks/README.md#sts-and-arasan). It compares two Parallax builds on the same diagrams, with partial credit for STS moves and support for EPD `bm` and `am` answers. The [repetition benchmark](../benchmarks/README.md#repetition-positions) checks mate distances, move rankings and proof budgets at the root and again after each first move.
+The [9,000-node comparison](../benchmarks/README.md#north-decisions) includes the positions and first moves for both builds. For an external position test, see the [STS and Arasan benchmark](../benchmarks/README.md#sts-and-arasan). It compares two Parallax builds on the same diagrams, with partial credit for STS moves and support for EPD `bm` and `am` answers. The [repetition benchmark](../benchmarks/README.md#repetition-positions) checks mate distances, move rankings and proof budgets at the root and again after each first move.
 
 For a match against a second UCI engine that honors node limits:
 
@@ -259,11 +264,29 @@ For a match against a second UCI engine that honors node limits:
 .venv/bin/python tools/score_match.py match.pgn
 ```
 
-The runner plays both colors from each opening. It reports paired standard errors, time forfeits and games drawn at the ply limit. Equal nodes measure decisions at a fixed tree budget; use `--clock` with `--inc` or `--ms` to measure play under wall-clock limits. For engines that ignore node limits, `--depth` requests a fixed UCI depth. Each engine may search a different number of nodes at that depth. See the [benchmark guide](../benchmarks/README.md#arc-against-meridian) for replay commands and the [experiment notes](../EXPERIMENTS.md) for results and uncertainty.
+The runner plays both colors from each opening. It reports paired standard errors, time forfeits and games drawn at the ply limit. Equal nodes measure decisions at a fixed tree budget; use `--clock` with `--inc` or `--ms` to measure play under wall-clock limits. For engines that ignore node limits, `--depth` requests a fixed UCI depth. Each engine may search a different number of nodes at that depth. See the [benchmark guide](../benchmarks/README.md#north-against-arc) for replay commands and the [experiment notes](../EXPERIMENTS.md) for results and uncertainty.
 
 ## Data and training
 
-`make tools` builds the offline tools under `build/`. `training/pack.cpp` converts annotated PGNs into compact games. `training/analysis.py` filters a Lichess evaluation archive into position samples. `training/network.cpp` trains and checkpoints a value network. `training/order.cpp` fits a quiet-move prior on principal variations. The generated `src/*.inc` inputs are already present; routine builds need no training corpus. Use `NETWORK=/path/to/checkpoint.inc` with a compatible network layout to evaluate a different checkpoint.
+### Full-strength weights
+
+The 1,024-channel model uses Jamie Whiting's [Akimbo v1.0.0 weights](https://github.com/jw1912/akimbo/tree/v1.0.0) under the [MIT license](../AKIMBO-LICENSE.txt). Parallax implements the inference, search and endgame handling. To check the bundled data, run:
+
+```sh
+mkdir -p build
+curl -fsSL https://raw.githubusercontent.com/jw1912/akimbo/v1.0.0/resources/net.bin -o build/akimbo-1.bin
+python3 tools/import_playnet.py build/akimbo-1.bin > build/playnet.inc
+cmp build/playnet.inc src/playnet.inc
+.venv/bin/python tests/playnet_reference.py build/akimbo-1.bin
+```
+
+The converter checks the original SHA-256 and integer bounds before writing any weights. It reads signed little-endian coefficients. `src/playnet.inc` stores integer initializers so the engine needs no runtime model file. The optional last command needs a built engine, NumPy and python-chess. It computes static scores directly from the original file and checks the engine on the same positions with both colors. For the selection tests and score scaling see [the experiment notes](../EXPERIMENTS.md#full-strength-evaluation).
+
+### Training the compact model
+
+`make tools` builds the offline tools under `build/`. `training/pack.cpp` converts annotated PGNs into compact games. `training/analysis.py` filters a Lichess evaluation archive into position samples. `training/network.cpp` trains and checkpoints the compact value network. `training/order.cpp` fits a quiet-move prior on principal variations. The generated `src/*.inc` inputs are already present; routine builds need no training corpus.
+
+Setting `NETWORK` to a custom checkpoint path or using `WIDE=1` defaults to `PLAYNET=0`, so the supplied model is evaluated during full-strength tests too. To change only the rating model, set `PLAYNET=1` explicitly. Self-play uses the selected full-strength evaluator.
 
 To try a separate value network, use two disjoint Lichess standard PGN exports with player ratings and `[%eval ...]` annotations. Use the original one-line movetext format. Keep the evaluation sample separate from the training games. The following example uses locally supplied, uncompressed exports:
 
@@ -277,7 +300,7 @@ make ARCH=-march=native NETWORK=runs/candidate.inc BUILD=build/trial EXE=build/p
 .venv/bin/python tools/puzzles.py --engine build/parallax-trial --nodes 25000
 ```
 
-Repeat the same trainer command to resume an interrupted checkpoint. Keep input paths and training options unchanged. This example exercises the training pipeline. Reproducing the historical weights requires the original training corpora and training schedule. `WIDE=1` expects a compatible 256-channel model; the bundled production network has 128 channels.
+Repeat the same trainer command to resume an interrupted checkpoint. Keep input paths and training options unchanged. This example exercises the training pipeline. Reproducing the historical weights requires the original training corpora and training schedule. `WIDE=1` expects a compatible 256-channel model; the bundled rating network has 128 channels.
 
 The opening book adapts evaluations and statistics by [MyChessLab](https://mychesslab.uk/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with games from [Lichess](https://database.lichess.org/). Lichess also supplies the public-domain puzzles and analysis data used in development. DM Sans is distributed with its [SIL Open Font License](../web/OFL.txt).
 

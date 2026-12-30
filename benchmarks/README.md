@@ -1,8 +1,8 @@
 # Parallax benchmarks
 
-[Home](../README.md) · [Move decisions](#replay-the-9000-node-comparison) · [Matches](#arc-against-meridian) · [Repetition](#repetition-positions) · [Build and test guide](../docs/GUIDE.md) · [Research notes](../EXPERIMENTS.md)
+[Home](../README.md) · [Move decisions](#north-decisions) · [Matches](#north-against-arc) · [External opponents](#external-opponents) · [Repetition](#repetition-positions) · [Build and test guide](../docs/GUIDE.md) · [Research notes](../EXPERIMENTS.md)
 
-Run these commands from the repository root. `arc` is the current build, `meridian` the previous one and `base` the original engine. To replay a match or rescore the decision table, you can skip `make` and use just Python 3.10+ and the `chess` package.
+Run these commands from the repository root. The current build is `north`. Its control is `arc` (commit `7572bce`). The earlier comparisons use `meridian` and the original engine, `base`. To replay a match or rescore a decision table, you can skip `make` and use just Python 3.10+ and the `chess` package.
 
 ```sh
 make -j2 native
@@ -10,14 +10,16 @@ python3 -m venv .venv
 .venv/bin/python -m pip install chess
 ```
 
-For the two-engine comparisons, `meridian` uses the same engine sources and Makefile in commits `e0cab9b` and `788abc5`. With the Git history available, build the control in a separate directory. Use the same CPU and compiler for both builds.
+With Git history available, build the controls in separate directories. Use the same CPU and compiler. The last two commands are only needed for the older comparisons; `meridian` uses the same engine sources and Makefile in commits `e0cab9b` and `788abc5`.
 
 ```sh
+git worktree add --detach ../parallax-arc 7572bce
+make -C ../parallax-arc -j2 native
 git worktree add --detach ../parallax-meridian e0cab9b
 make -C ../parallax-meridian -j2 native
 ```
 
-Use `../parallax-meridian/parallax` wherever the commands below show `/path/to/meridian`.
+Use `../parallax-meridian/parallax` wherever the commands below show `/path/to/meridian`. For the provenance of the new network, see [Full-strength weights](../docs/GUIDE.md#full-strength-weights).
 
 ## Search speed and move generation
 
@@ -31,15 +33,15 @@ python3 tools/speed.py ./parallax --depth 12 --runs 5
 
 | Position in [the suite](../src/main.cpp) | Best move | Nodes |
 | ---: | --- | ---: |
-| 1 | `e2e4` | 115,304 |
-| 2 | `e2a6` | 215,218 |
-| 3 | `b4f4` | 62,942 |
-| 4 | `c3d5` | 111,928 |
-| 5 | `g1h1` | 166,073 |
-| 6 | `c8c1` | 32,123 |
-| 7 | `e2f3` | 190,259 |
-| 8 | `f2f4` | 242,914 |
-| **Total** | | **1,136,761** |
+| 1 | `e2e4` | 80,639 |
+| 2 | `e2a6` | 228,178 |
+| 3 | `b4f4` | 94,345 |
+| 4 | `c3d5` | 109,191 |
+| 5 | `a1b1` | 110,679 |
+| 6 | `c8c1` | 55,181 |
+| 7 | `a2a3` | 183,490 |
+| 8 | `a3a4` | 217,429 |
+| **Total** | | **1,079,132** |
 
 `tools/speed.py` reports median wall-clock and process CPU throughput. To compare two executables, supply both paths before `--depth`. It alternates the run order and reports whether the moves and node counts agree. Record your CPU, compiler, build flags and workload when comparing speeds.
 
@@ -58,29 +60,70 @@ These figures describe the test host. The samples and budgets differ, so the row
 
 ```sh
 .venv/bin/python tools/puzzles.py --engine ./parallax --nodes 25000 --output build/puzzles.tsv
-diff -u benchmarks/puzzles-25000.tsv build/puzzles.tsv
+diff -u benchmarks/puzzles-north-25000.tsv build/puzzles.tsv
 ```
 
-The [500 Lichess positions](../tests/puzzles.tsv) include the FEN after the opponent's move. The engine gets a fresh 8 MiB hash, one thread and at most 25,000 nodes. A solve requires the annotated first move. A different winning move still counts as a miss. The [reference output](puzzles-25000.tsv) records every answer, move, depth and node count. `diff` is silent on an exact match.
+The [500 Lichess positions](../tests/puzzles.tsv) include the FEN after the opponent's move. The engine gets a fresh 8 MiB hash, one thread and at most 25,000 nodes. A solve requires the annotated first move. A different winning move still counts as a miss. The [reference output](puzzles-north-25000.tsv) records every answer, move, depth and node count. `diff` is silent on an exact match.
 
-| Puzzle rating | Solved |
-| --- | ---: |
-| 800–1199 | 99 / 100 |
-| 1200–1599 | 100 / 100 |
-| 1600–1999 | 97 / 100 |
-| 2000–2399 | 95 / 100 |
-| 2400–2799 | 91 / 100 |
-| **All** | **482 / 500 (96.4%)** |
+| Puzzle rating | [Arc](puzzles-25000.tsv) | [North](puzzles-north-25000.tsv) |
+| --- | ---: | ---: |
+| 800–1199 | 99 / 100 | 100 / 100 |
+| 1200–1599 | 100 / 100 | 100 / 100 |
+| 1600–1999 | 97 / 100 | 97 / 100 |
+| 2000–2399 | 95 / 100 | 98 / 100 |
+| 2400–2799 | 91 / 100 | 90 / 100 |
+| **All** | **482 / 500 (96.4%)** | **485 / 500 (97.0%)** |
 
-The previous version scored 479/500. Eight first moves changed: five gains, two losses and one different miss. This public set is development data. The historical [strict comparison](../EXPERIMENTS.md#direct-comparison-with-the-original-engine) excludes two positions after an overlap audit, giving 477/498 for `meridian` and 471/498 for `base`.
+Seventeen first moves changed: nine gains, six losses and two different misses. This public set is development data. The historical [strict comparison](../EXPERIMENTS.md#direct-comparison-with-the-original-engine) excludes two positions after an overlap audit, giving 477/498 for `meridian` and 471/498 for `base`.
+
+## North decisions
+
+The [North decision table](decisions-north-9000.tsv) contains 1,000 puzzles and 600 game histories. The columns and scoring rules match the older comparison below. Here `control` is `arc`, `candidate` is `north`, and `fN` means the Nth packed **March 2026** game. Each position gets a new 8 MiB hash. The script checks the annotated puzzle answers, both engines' moves and node counts, and optionally the judgments on game disagreements.
+
+```sh
+.venv/bin/python tools/score_decisions.py benchmarks/decisions-north-9000.tsv
+.venv/bin/python tools/score_decisions.py benchmarks/decisions-north-9000.tsv \
+  --control ../parallax-arc/parallax --candidate ./parallax
+```
+
+To repeat the judgments, add `--judge /path/to/stockfish` using the Stockfish 16 build specified below. See [sample construction and results](../EXPERIMENTS.md#north-confirmation).
+
+North solved **880/1,000** versus Arc's **871/1,000** (58 gains, 49 losses). On the 600 game histories Stockfish preferred North 124 times and Arc 84 times, with 16 ties and 376 identical moves. The mean difference was **+7.952 ± 1.899 cp** for North (paired standard error). To check the March source, pass `--games` with the March archive packed using `build/pack`.
+
+### Check the March source
+
+The published positions suffice for replay. To verify them against the original games, take the first 48 MiB of the March 2026 standard rated PGN **before decompression**. The archive prefix ends inside a line; pass only complete lines to the packer. The following commands use `curl`, Python's `zstandard` package and the normal little-endian build. Use a fresh output path.
+
+```sh
+make ARCH=-march=native build/pack
+.venv/bin/python -m pip install zstandard
+curl -fsSL --range 0-50331647 --max-filesize 50331648 \
+  https://database.lichess.org/standard/lichess_db_standard_rated_2026-03.pgn.zst -o build/march.zst
+.venv/bin/python - <<'PY'
+import hashlib, io, pathlib, subprocess, zstandard
+source = pathlib.Path('build/march.zst')
+assert hashlib.sha256(source.read_bytes()).hexdigest() == 'd021103448130d05e81bee0ec8e2c047a90f826959f1771a1c807c490e881517'
+target = pathlib.Path('build/march.games')
+with source.open('rb') as src, zstandard.ZstdDecompressor().stream_reader(src) as stream:
+    with subprocess.Popen(['build/pack', target], stdin=subprocess.PIPE) as pack:
+        for line in io.BufferedReader(stream):
+            if line.endswith(b'\n'):
+                pack.stdin.write(line)
+        pack.stdin.close()
+        assert pack.wait() == 0
+assert hashlib.sha256(target.read_bytes()).hexdigest() == '91aa454711f0f9491fd758ae7ded9d3aff407b476bc7b024b1fdf85b8037015f'
+PY
+.venv/bin/python tools/score_decisions.py benchmarks/decisions-north-9000.tsv --games build/march.games
+.venv/bin/python tools/score_endings.py benchmarks/endings-north-8000.tsv --games build/march.games
+```
 
 ## Replay the 9,000-node comparison
 
-The [complete decision table](decisions-9000.tsv) contains **2,000 puzzles and 750 game histories** from [Lichess](https://database.lichess.org/). The first command checks the positions, legal choices and paired scores. The second also runs the current engine on all 2,750 inputs and checks every first move and node count. Add `--control /path/to/meridian` to replay the previous build too.
+The [Arc decision table](decisions-9000.tsv) contains **2,000 puzzles and 750 game histories** from [Lichess](https://database.lichess.org/). The first command checks the positions, legal choices and paired scores. The second also runs `arc` on all 2,750 inputs and checks every first move and node count. Add `--control /path/to/meridian` to replay the previous build too.
 
 ```sh
 .venv/bin/python tools/score_decisions.py benchmarks/decisions-9000.tsv
-.venv/bin/python tools/score_decisions.py benchmarks/decisions-9000.tsv --candidate ./parallax
+.venv/bin/python tools/score_decisions.py benchmarks/decisions-9000.tsv --candidate ../parallax-arc/parallax
 ```
 
 Both builds solved **1,708/2,000** puzzles (34 gains, 34 losses). On the game histories they disagreed 112 times. Stockfish 16 preferred `arc` on 59, `meridian` on 46 and scored seven equally. The mean difference across all 750 was **+0.885 cp** for `arc` (paired SE 0.533 cp). See [results by phase](../EXPERIMENTS.md#final-move-comparison).
@@ -98,23 +141,25 @@ We also rescored the same 112 disagreements at **225,000 judge nodes** per child
 
 ## STS and Arasan
 
-Use the [STS v5 LAN](https://raw.githubusercontent.com/fsmosca/STS-Rating/master/epd/STS1-STS15_LAN_v5.epd) and [Arasan 2026](https://www.arasanchess.org/arasan2026.epd) EPD files from their publishers. Save them in `build/` under the names below. The first executable is the control. For this comparison it was a native build from `788abc5`; both versions used the same embedded tables. Use distinct build directories when comparing versions.
+Use the [STS v5 LAN](https://raw.githubusercontent.com/fsmosca/STS-Rating/master/epd/STS1-STS15_LAN_v5.epd) and [Arasan 2026](https://www.arasanchess.org/arasan2026.epd) EPD files from their publishers. Save them in `build/` under the names below. The first executable is the control. Both versions used the same embedded tables. Use distinct build directories when comparing versions.
 
 ```sh
-.venv/bin/python tools/epd.py /path/to/meridian ./parallax \
+.venv/bin/python tools/epd.py ../parallax-arc/parallax ./parallax \
   --suites build/STS1-STS15_LAN_v5.epd build/arasan2026.epd \
-  --exclude benchmarks/epd-exclusions.txt --nodes 12000 --output build/epd.tsv
-diff -u benchmarks/epd-12000.tsv build/epd.tsv
+  --exclude benchmarks/epd-exclusions.txt --nodes 12000 --output build/epd-north.tsv
+diff -u benchmarks/epd-north-12000.tsv build/epd-north.tsv
 ```
 
 The [exclusions](epd-exclusions.txt) identify the exact source files by SHA-256 and omit rows with piece placements seen in 20 earlier training or validation sources. Omit `--exclude` to score other file versions. The tool keeps the first scored occurrence of each placement, skips three flat STS rows, awards STS partial credit from `c8`/`c9`, and scores best or avoid moves on a 0–100 scale. It clears the 8 MiB hash per position, uses one thread with the opening book off, and checks the legality of the principal variation. Output paths must be new.
 
-| Suite | Positions | `meridian` | `arc` | Mean gain per position (0–100) ± paired SE |
-| --- | ---: | ---: | ---: | ---: |
-| STS v5 | 1,436 | 109,683 points | 110,525 points | +0.586 ± 0.668 |
-| Arasan 2026 | 173 | 31 solves | 36 solves | +2.890 ± 2.517 |
+| Suite | Positions | `meridian` | `arc` | `north` | North minus Arc (0–100) ± paired SE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| STS v5 | 1,436 | 109,683 points | 110,525 points | 117,176 points | +4.632 ± 0.915 |
+| Arasan 2026 | 173 | 31 solves | 36 solves | 24 solves | −6.936 ± 3.022 |
 
-The [per-position results](epd-12000.tsv) use physical line numbers from the original EPDs. STS gave full credit on 735 and 736 positions respectively. Both suites were used during development.
+The [North results](epd-north-12000.tsv) use physical line numbers from the original EPDs. North improved on 377 STS positions and lost points on 259. It gained eight Arasan solves and lost 20. STS gave full credit on 735, 736 and 818 positions respectively. Both suites were used during development.
+
+For the [earlier results](epd-12000.tsv), use `/path/to/meridian ../parallax-arc/parallax` as the executables, and change the output filename. Arc's mean changes against Meridian were +0.586 ± 0.668 on STS and +2.890 ± 2.517 on Arasan. Arc reproduced every move, node count and point total in the new comparison.
 
 ## Longer searches on three more suites
 
@@ -128,7 +173,7 @@ arasan=jdart1/arasan-chess/3b2bb50dd8b77e4631ac8cd1da6c338887348250/tests
 curl -fsSL "$repo/$eret/EPD_Repository/Eigenmann%20Rapid%20Engine%20Chess.epd" | sed 's/, / /g' > build/extra/eret.epd
 curl -fsSL "$repo/$arasan/eet.epd" -o build/extra/eet.epd
 curl -fsSL "$repo/$arasan/wacnew.epd" | sed 's/am Rd6; bm /bm /' > build/extra/wacnew.epd
-.venv/bin/python tools/epd.py /path/to/meridian ./parallax \
+.venv/bin/python tools/epd.py /path/to/meridian ../parallax-arc/parallax \
   --suites build/extra/eret.epd build/extra/eet.epd build/extra/wacnew.epd \
   --exclude benchmarks/epd-100000-exclusions.txt --nodes 100000 --output build/extra/results.tsv
 diff -u benchmarks/epd-100000.tsv build/extra/results.tsv
@@ -143,6 +188,98 @@ The [exclusions](epd-100000-exclusions.txt) use hashes of the files after these 
 | Win at Chess | 196 | 173 | 171 | 2 · 4 | −1.02 ± 1.25 |
 
 These counts use each file's best or avoid moves. WAC row 274 was excluded by the overlap check. The endgame score rose, the mixed test tied and the tactics score fell. The differences are small relative to their uncertainties.
+
+## North against Arc
+
+These matches use different sets of November 2025 Lichess openings. Each game starts with cleared search state, one thread, 16 MiB of hash, no book and the default three- and four-piece tables. The controller plays to checkmate, a draw under the rules or a draw after 300 plies including the opening. No engine evaluation ends a game.
+
+```sh
+.venv/bin/python tools/compare_matches.py benchmarks/match-north-4ms.pgn
+.venv/bin/python tools/compare_matches.py benchmarks/match-north-8000.pgn
+```
+
+The first player in game one is the candidate. Each opening contributes the average score of two games with colors reversed. The replay verifies the moves, outcomes, player order, openings and per-player search totals. It prints the difference from 50% in percentage points (pp), an approximate 95% interval using the sample standard error over pairs, and an exact two-sided sign-flip test under exchangeability within pairs. For the complete audit, see [Games against Arc](../EXPERIMENTS.md#games-against-arc).
+
+| Limit per move | North wins · draws · losses | Score | Approx. 95% interval | CPU seconds, North · Arc |
+| --- | ---: | ---: | ---: | ---: |
+| [4 ms CPU target](match-north-4ms.pgn) | 193 · 73 · 118 | 59.766% | 55.55–63.98% | 89.954 · 87.466 |
+| [8,000 nodes](match-north-8000.pgn) | 151 · 27 · 14 | 85.677% | 81.85–89.50% | 202.391 · 82.498 |
+
+### Reproduce the worker matches
+
+On Linux with GCC, libstdc++ and a linker supporting `--wrap`, the following commands link the same engine objects against a controller that measures process CPU time. The normal `./parallax` binary always uses the ordinary clock. Run from this checkout after building `arc` as shown above. The outputs must be new files. Use `--pairs 2` for a quick check.
+
+```sh
+make -f Makefile -f tools/worker.mk ARCH=-march=native match-worker
+make -C ../parallax-arc -f Makefile -f "$PWD/tools/worker.mk" ARCH=-march=native match-worker
+.venv/bin/python tools/worker_match.py benchmarks/match-north-4ms.pgn \
+  --workers build/match-worker ../parallax-arc/build/match-worker --names north arc \
+  --ms 4 --pgn build/local-cpu.pgn
+.venv/bin/python tools/worker_match.py benchmarks/match-north-8000.pgn \
+  --workers build/match-worker ../parallax-arc/build/match-worker --names north arc \
+  --nodes 8000 --pgn build/local-nodes.pgn
+```
+
+Only the opening moves are used to start the new games. Each search keeps the normal early stops and clock checks. CPU targets allow small overruns between checks. They exclude scheduling delays, while CPU throughput still depends on the machine and other activity. Expect variation in the timed results. Under the fixed node limit the CPU totals can still differ.
+
+### Timed puzzles
+
+Use the same workers to test tactical speed on the 1,000 puzzles in the [decision table](decisions-north-9000.tsv). The order here is **control first**. Both workers use 16 MiB of hash cleared before each puzzle. The search timer excludes the reset, FEN parsing and transfer of the result. The workers alternate which goes first. The stored columns include CPU microseconds, nodes and depth for each choice.
+
+```sh
+.venv/bin/python tools/worker_puzzles.py benchmarks/decisions-north-9000.tsv benchmarks/puzzles-north-4ms.tsv --ms 4
+.venv/bin/python tools/worker_puzzles.py benchmarks/decisions-north-9000.tsv benchmarks/puzzles-north-16ms.tsv --ms 16
+.venv/bin/python tools/worker_puzzles.py benchmarks/decisions-north-9000.tsv build/timed-puzzles.tsv \
+  --ms 4 --workers ../parallax-arc/build/match-worker build/match-worker
+```
+
+The first two commands check and rescore the published results. The last runs a new comparison. See [tactical speed](../EXPERIMENTS.md#tactical-speed) for the measured cost of the larger network.
+
+## External opponents
+
+Both `arc` and `north` played [Weiss 2.0](https://github.com/TerjeKir/weiss/tree/v2.0) from the same 48 openings with colors reversed. The two-file command checks that the opponent, player limits and complete opening histories match, then compares the two scores **within each opening**. Both clock matches against [Velvet 8.1.1](https://github.com/mhonert/velvet-chess/releases/tag/v8.1.1) used a separate set of 16 openings. Each node-limited match used 32 new openings. See [the clock results and caveats](../EXPERIMENTS.md#games-against-external-engines) before interpreting these scores. The controller counts all flags, including a draw when the side with time left has insufficient mating material.
+
+| North against Velvet | Wins · draws · losses | Score | Flags · capped draws |
+| --- | ---: | ---: | ---: |
+| [8 s + 80 ms, 15 ms overhead](north-velvet.pgn) | 14 · 11 · 7 | 60.94% | 12 · 0 |
+| [8 s + 80 ms, 60 ms overhead](north-velvet-60.pgn) | 8 · 15 · 9 | 48.44% | 1 · 1 |
+| [8,000 nodes each](north-velvet-8000.pgn) | 39 · 23 · 2 | 78.91% | 0 · 4 |
+| [8,000 vs 10,000 nodes](north-velvet-8000-10000.pgn) | 30 · 20 · 14 | 62.50% | 0 · 5 |
+
+```sh
+.venv/bin/python tools/compare_matches.py benchmarks/arc-weiss.pgn benchmarks/north-weiss.pgn
+.venv/bin/python tools/compare_matches.py benchmarks/north-velvet.pgn
+.venv/bin/python tools/compare_matches.py benchmarks/north-velvet-60.pgn
+.venv/bin/python tools/compare_matches.py benchmarks/north-velvet-8000.pgn
+.venv/bin/python tools/compare_matches.py benchmarks/north-velvet-8000-10000.pgn
+.venv/bin/python tools/uci_searches.py benchmarks/north-velvet-8000.pgn benchmarks/north-velvet-8000.tsv.gz
+.venv/bin/python tools/uci_searches.py benchmarks/north-velvet-8000-10000.pgn benchmarks/north-velvet-8000-10000.tsv.gz
+```
+
+For the [fixed-node comparisons](../EXPERIMENTS.md#fixed-node-games-against-velvet), `tools/uci_searches.py` also checks the order and identity of every search and reports node overruns. The compressed TSVs store game number, one-based ply including the opening, UCI move, nodes reported by the engine, and process CPU nanoseconds measured around the UCI request. Add `--replay ./parallax /path/to/velvet` to repeat the searches with the same binaries. This checks moves and reported node counts. CPU time will vary.
+
+To run these matches locally, export the original opening moves in order. Set the opponent paths to the UCI binaries. Use a quiet machine and a new output path for each run. The game clocks include the controller's communication time. The nominal overhead applies only where the engine provides the UCI `Move Overhead` option. Weiss 2.0 has no such option.
+
+```sh
+.venv/bin/python tools/worker_match.py benchmarks/arc-weiss.pgn --export build/weiss.txt
+.venv/bin/python tools/worker_match.py benchmarks/north-velvet.pgn --export build/velvet.txt
+.venv/bin/python tools/worker_match.py benchmarks/north-velvet-8000.pgn --export build/velvet-nodes.txt
+.venv/bin/python tools/worker_match.py benchmarks/north-velvet-8000-10000.pgn --export build/velvet-adjusted.txt
+.venv/bin/python tools/match.py --a ./parallax --a-name north --a-options '{"OwnBook":false}' \
+  --b /path/to/weiss --b-name 'Weiss 2.0' --ordered --openings build/weiss.txt \
+  --pairs 48 --clock 1.5 --inc 0.025 --overhead 6 --pgn build/local-weiss.pgn
+.venv/bin/python tools/match.py --a ./parallax --a-name north --a-options '{"OwnBook":false}' \
+  --b /path/to/velvet --b-name 'Velvet 8.1.1' --ordered --openings build/velvet.txt \
+  --pairs 16 --clock 8 --inc 0.08 --overhead 60 --pgn build/local-velvet.pgn
+.venv/bin/python tools/match.py --a ./parallax --a-name north --a-options '{"OwnBook":false}' \
+  --b /path/to/velvet --b-name 'Velvet 8.1.1' --ordered --openings build/velvet-nodes.txt \
+  --pairs 32 --nodes 8000 --pgn build/local-velvet-nodes.pgn
+.venv/bin/python tools/match.py --a ./parallax --a-name north --a-options '{"OwnBook":false}' \
+  --b /path/to/velvet --b-name 'Velvet 8.1.1' --ordered --openings build/velvet-adjusted.txt \
+  --pairs 32 --nodes 8000 --b-nodes 10000 --pgn build/local-velvet-adjusted.pgn
+```
+
+For the control, replace `./parallax` with `../parallax-arc/parallax` and `north` with `arc` in the Weiss command. For the first Velvet run use `--overhead 15`. To check the endgame decisions in any of the matches, run `tools/score_match.py` with the PGN and `--syzygy runs/reference --pieces 5 --examples 10` using the [unrounded reference tables](../docs/GUIDE.md#independent-endgame-checks).
 
 ## Arc against Meridian
 
@@ -168,7 +305,7 @@ The [complete match PGN](match-8000.pgn) includes opening lengths, moves, result
 .venv/bin/python tools/score_match.py benchmarks/match-8000.pgn --ply-limit 300 --require-metrics
 ```
 
-`meridian` is the previous release, `base` the original engine. Each received **8,000 nodes per move**, one thread, 16 MiB of hash and a fresh search history per game. Each of 480 distinct openings was played twice with colors exchanged. The controllers used the engine objects from the corresponding UCI builds. There was no evaluation adjudication. The 32 games reaching 300 plies count as draws.
+`meridian` and `base` each received **8,000 nodes per move**, one thread, 16 MiB of hash and a fresh search history per game. Each of 480 distinct openings was played twice with colors exchanged. The controllers used the engine objects from the corresponding UCI builds. There was no evaluation adjudication. The 32 games reaching 300 plies count as draws.
 
 | Engine | Wins | Draws | Losses | Score | Searches | CPU seconds |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -224,13 +361,29 @@ The [1,500 positions](endings-8000.tsv) come from the first capture that left fi
 
 ```sh
 .venv/bin/python tools/score_endings.py benchmarks/endings-8000.tsv
-.venv/bin/python tools/score_endings.py benchmarks/endings-8000.tsv --engine ./parallax --verify candidate
+.venv/bin/python tools/score_endings.py benchmarks/endings-8000.tsv --engine ../parallax-arc/parallax --verify candidate
+.venv/bin/python tools/score_endings.py benchmarks/endings-8000.tsv --engine ./parallax
 .venv/bin/python tools/score_endings.py benchmarks/endings-8000.tsv --engine build/parallax-five --verify five
 ```
 
 `result` is a win (`1`), draw (`0`) or loss (`-1`) for the side to move. `preserving` lists every legal move with that result. `played` is the game move, `control` and `candidate` are `meridian` and `arc` with up to 8,000 nodes, and `five` is the optional build on covered positions only. A dash means the optional build was not tested on that row. The default engines worsened **4** and **3** results respectively. The optional tables preserved all **222** covered results, each with one table hit and zero search nodes. [Sample selection and remaining errors](../EXPERIMENTS.md#five-piece-game-positions)
 
+The default `north` build preserved **1,500/1,500** outcomes at the same 8,000-node cap. Its three corrected draws are `f18651` (…g3), `f99547` (Kf2) and `f50144` (Kd3). Even the correct choices had negative search scores. This sample tests move selection; the default build still has no five-piece table.
+
 Use `--engine PATH` without `--verify` to score another Parallax build. Add `--syzygy runs/reference` with [unrounded tables through five pieces](../docs/GUIDE.md#independent-endgame-checks) to check the 1,500 outcomes and all 15,674 legal replies against the reference.
+
+### Five pieces with only one correct move
+
+The [March table](endings-north-8000.tsv) includes all 543 eligible positions in which exactly one move held the win or draw. The `control` is Arc, the `candidate` is North, and `mN` means the Nth packed March game. Each engine used one thread, no book, a clean 8 MiB hash and at most 8,000 nodes.
+
+```sh
+.venv/bin/python tools/score_endings.py benchmarks/endings-north-8000.tsv
+.venv/bin/python tools/score_endings.py benchmarks/endings-north-8000.tsv --engine ../parallax-arc/parallax --verify control
+.venv/bin/python tools/score_endings.py benchmarks/endings-north-8000.tsv --engine ./parallax --verify candidate
+.venv/bin/python tools/score_endings.py benchmarks/endings-north-8000.tsv --engine build/parallax-five --verify five
+```
+
+North preserved **537/543** outcomes versus Arc's **526/543**. The five-piece build solved all **116/116** covered positions without search. Add `--syzygy runs/reference` to verify all 4,447 legal moves. The optional [source check](#check-the-march-source) replays 61,219 plies through the recorded moves. For the older table use `--games` with the February pack. [Selection, results and all six misses](../EXPERIMENTS.md#five-piece-positions-with-one-correct-move)
 
 ### Repetition positions
 
@@ -244,7 +397,7 @@ gzip -dc benchmarks/repetition.tsv.gz | build/proof-bench
 
 The benchmark checks the ranking and signed distance of each returned move, replays its legal continuation through mate, and independently reruns both child probes for each main line. An incorrect result stops the run. An exhausted proof is counted separately so the same test can compare different solvers. The `fallback` group consists of supplementary variations on development positions. It includes diagnostic answers for all three unresolved requests. The Python test checks that ordinary search takes over safely.
 
-| Production limits | `meridian` | `arc` |
+| Production limits | `meridian` | `arc` and `north` |
 | --- | ---: | ---: |
 | Main roots within 8,192 steps | 16,559 / 16,560 | 16,560 / 16,560 |
 | Main root steps including failures | 846,393 | 726,655 |
